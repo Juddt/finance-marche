@@ -2178,15 +2178,12 @@ function oralNext(){const th=O.theme,L=ITEMS.filter(i=>!th||i.th===th);const mn=
 R.or=function(){if(!O.cur)oralNext();else oralView()};
 function oralView(){
  const it=O.cur,el=$("p-or");let h=`<div class="card"><div class="tag">${it.no} · ${it.tt} · posée ${orN(it.id)}× à l'oral</div><select id="o-th" style="margin-bottom:10px"><option value="">Tous les thèmes</option>${THEMES2.map((t,i)=>`<option value="${t.id}" ${t.id===O.theme?"selected":""}>${i+1}. ${t.t}</option>`).join("")}</select><p class="q">${it.q}</p>`;
- if(!O.graded)h+=`<textarea class="oral" id="o-ans" placeholder="Réponds comme en entretien, avec tes mots : définition, exemple, formule, chiffres…">${eh(O.txt||"")}</textarea><div class="rowb"><button class="rev" id="o-go">Corriger</button><button class="tab" id="o-skip">Passer</button></div>`;
- else{const P=O.P,sc=score(P),short=O.short;
-  h+=`<div class="big">${sc} / 10</div><p class="small">${short?"Réponse très courte : développe davantage. ":""}Correction automatique par mots-clés : approximative. Clique sur un élément pour corriger toi-même ✓ / ✗.</p>`;
-  h+=P.map((p,i)=>`<div class="pt ${p.ok?"ok":"ko"}" data-i="${i}"><span class="m">${p.ok?"✓":"✗"}</span><span><b>${p.w===2?"Indispensable":"Bonus"}</b> : ${eh(p.t.length>170?p.t.slice(0,168)+"…":p.t)}${!p.ok&&p.miss.length?`<br><span class="small">Mots absents : ${eh(p.miss.join(", "))}</span>`:""}</span></div>`).join("");
-  h+=`<details class="fi" open><summary>Réponse modèle</summary><div style="margin-top:8px">${body(it)}</div></details><div class="rowb"><button class="rev" id="o-next">Suivante →</button><button class="tab" id="o-redo">Réécrire ma réponse</button></div>`}
+ if(!O.graded)h+=`<textarea class="oral" id="o-ans" placeholder="Réponds comme en entretien, avec tes mots : définition, exemple, formule, chiffres…">${eh(O.txt||"")}</textarea><div class="rowb"><button class="rev" id="o-go">Voir la réponse modèle</button><button class="tab" id="o-skip">Passer</button></div>`;
+ else{h+=`<details class="fi" open><summary>Réponse modèle</summary><div style="margin-top:8px">${body(it)}</div></details><div class="rowb"><button class="rev" id="o-next">Suivante →</button><button class="tab" id="o-redo">Réécrire ma réponse</button></div>`}
  h+=`</div>`;el.innerHTML=h;
  $("o-th").onchange=e=>{O.theme=e.target.value;oralNext()};
  if(!O.graded){$("o-ans").oninput=e=>O.txt=e.target.value;$("o-go").onclick=()=>{O.txt=$("o-ans").value;O.P=pts(O.cur);O.short=grade(O.P,O.txt);O.graded=true;oralView()};$("o-skip").onclick=oralNext}
- else{el.querySelectorAll(".pt").forEach(d=>d.onclick=()=>{const p=O.P[+d.dataset.i];p.ok=!p.ok;oralView()});
+ else{
   $("o-next").onclick=()=>{const s=S(),r=s.or[it.id]||(s.or[it.id]={s:0,sum:0});r.s++;r.sum+=score(O.P);s.days[tday()]=(s.days[tday()]||0)+1;scheduleSave();oralNext()};
   $("o-redo").onclick=()=>{O.graded=false;oralView()}}
  math(el)}
