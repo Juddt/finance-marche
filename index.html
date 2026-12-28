@@ -2134,7 +2134,8 @@ function sv(box){
  const s=SS[box],el=$("p-"+box);if(s.done)return res(box);
  const e=s.list[s.i],it=BYI[e.q.id],done=e.pick!==null,imm=s.immediate;
  let h=`<div class="card"><div class="tag">${s.title} · question ${s.i+1}/${s.list.length}${s.limit?`<span class="tmr" id="tmr-${box}">${fmt(s.limit-(now()-s.t0)/1000)}</span>`:""}</div><p class="q">${e.q.q}</p>`;
- h+=e.opts.map((o,i)=>`<button class="opt ${imm&&done?(o.ok?"ok":(e.pick===i?"ko":"")):(!imm&&e.pick===i?"ok":"")}" data-i="${i}" ${imm&&done?"disabled":""}>${o.t}</button>`).join("");
+ h+=`<div style="${s.hide&&!done?"display:none":""}">`+e.opts.map((o,i)=>`<button class="opt ${imm&&done?(o.ok?"ok":(e.pick===i?"ko":"")):(!imm&&e.pick===i?"ok":"")}" data-i="${i}" ${imm&&done?"disabled":""}>${o.t}</button>`).join("")+`</div>`;
+ if(!done)h+=`<button class="tab" data-a="h">${s.hide?"👁 Afficher les réponses":"🙈 Masquer les réponses"}</button>`;
  if(imm&&done){const ok=e.opts[e.pick].ok;h+=`<div class="ex"><b>${ok?"Juste.":"Pas tout à fait."}</b> ${ok?"":`Ton choix : « ${e.opts[e.pick].t} ». Bonne réponse : « ${e.q.o[0]} ». `}${e.q.e||""}</div><details class="fi"><summary>Revoir le cours : ${it.q}</summary><div style="margin-top:8px">${body(it)}</div></details>`}
  h+=`<div class="rowb">`;
  if(!imm||s.i>0)h+=`<button class="tab" data-a="p" ${s.i===0?"disabled":""}>← Précédente</button>`;
@@ -2142,7 +2143,7 @@ function sv(box){
  else{if(s.i<s.list.length-1)h+=`<button class="rev" data-a="n">Suivante →</button>`;h+=`<button class="tab" data-a="f">Terminer l'examen</button>`}
  h+=`</div></div>`;el.innerHTML=h;
  el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(imm){if(e.pick!==null)return;e.pick=i;rec(e.q,e.opts[i].ok)}else e.pick=i;sv(box)});
- el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==="m"){s.done=true;clearInterval(s.iv);R[box]();return}if(a==="p")s.i--;else if(a==="n"){if(s.i===s.list.length-1)return finish(box);s.i++}else if(a==="f")return finish(box);sv(box)});
+ el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==="h"){s.hide=!s.hide;return sv(box)}if(a==="m"){s.done=true;clearInterval(s.iv);R[box]();return}if(a==="p")s.i--;else if(a==="n"){if(s.i===s.list.length-1)return finish(box);s.i++}else if(a==="f")return finish(box);sv(box)});
  math(el)}
 function finish(box){const s=SS[box];if(s.done)return;s.done=true;clearInterval(s.iv);if(!s.immediate)s.list.forEach(e=>{if(e.pick!==null)rec(e.q,e.opts[e.pick].ok)});res(box)}
 function res(box){
@@ -2693,10 +2694,9 @@ function globalPick(n,only){
 runner("gq",()=>{
  const mk=(l,n,only)=>({l,title:"Quiz global"+(only?" · "+only:""),qs:()=>globalPick(n,only),mark:1,wrap:tagq(srcOf)});
  const nrec=(state.recent||[]).length;
- chooser("gq","Quiz global · toutes matières",[mk("🌍 Mixte (16)",16),mk("⚡ Express (8)",8),mk("🏃 Marathon (30)",30),mk("The Candidate (12)",12,"Candidate"),mk("Fixed Income (12)",12,"Fixed Income"),mk("FX (12)",12,"FX"),mk("Schémas (12)",12,"Schémas")],
-  `Mélange équilibré entre The Candidate (${QN.length} questions), Fixed Income (${FIQ.length}), FX (${FXQ.length}) et Schémas (${VQ.length}). Anti-répétition : les ${nrec} dernières questions posées sont exclues tant que le reste n'est pas épuisé.`)});
-})();
-</script><script>/* Navigation : 3 sections + quiz global, Bilan et Coups de coeur en petit */
+ chooser("gq","Quiz global · toutes matières",[mk("🌍 Mixte (20)",20),mk("📚 The Candidate (10)",10,"Candidate"),mk("💱 FX (10)",10,"FX"),mk("🏦 Fixed Income (10)",10,"Fixed Income"),mk("🎨 Schémas (10)",10,"Schémas")],
+  `Tirage 100 % aléatoire à chaque lancement parmi The Candidate (${QN.length} questions), Fixed Income (${FIQ.length}), FX (${FXQ.length}) et Schémas (${VQ.length}). Les ${nrec} dernières questions posées sont exclues tant que le reste n'est pas épuisé.`)});
+})();</script><script>/* Navigation : 3 sections + quiz global, Bilan et Coups de coeur en petit */
 (function(){
 const bar0=document.querySelector(".wrap > .bar");bar0.style.display="none";
 const h1=document.querySelector(".wrap h1");
