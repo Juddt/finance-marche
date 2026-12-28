@@ -1907,6 +1907,8 @@ Z("point_triple","c","À quelle température se situe le point triple de l'eau ?
 const M=[
 ["zc10","Mêmes données","Un zéro coupon de nominal 100 et de maturité 10 ans, avec des taux à 4 %. Son prix ?"],
 ["cartes","Même jeu","52 cartes tirées 2 par 2 : paire rouge → tu gardes, paire noire → je garde, mixte → brûlée. Le paquet compte 27 rouges et 25 noires. Conclusion ?"],
+["rc","Barrière 60 %, S0 = 100, nominal 100","Reverse convertible de nominal 100 sur une action (S0 = 100), avec barrière désactivante basse à 60 % (put down-and-in) observée en continu. Si la barrière est touchée, le client subit la baisse jusqu'à l'échéance, sinon il récupère son nominal. La barrière est touchée, puis l'action finit à 50. Remboursement à l'échéance (hors coupons) ?"],
+["rc","Barrière 60 %, S0 = 100. L'action touche 55","Reverse convertible de nominal 100 sur une action (S0 = 100), avec barrière à 60 % (put down-and-in) observée en continu : si elle est touchée, le put est activé, sinon le client récupère son nominal. L'action touche 55 pendant la vie du produit puis remonte à 105 à l'échéance. Remboursement à l'échéance (hors coupons) ?"],
 ["rc","Même barrière","Reverse convertible avec une barrière (PDI) observée en continu. Si elle n'est observée qu'à maturité, que devient le coupon proposé au client ?"],
 ["gamma","Même position","Long 1 M de gamma (par 1 %), delta-hedgé. Le sous-jacent bouge de 5 %. P&L gamma ≈ ?"],
 ["expiry","Même situation","Long put ITM de 5 % la veille de l'expiry, sans delta-hedge. Annonce de rachat à 2× le cours cette nuit. Résultat ?"],
