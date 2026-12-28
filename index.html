@@ -1241,7 +1241,7 @@ I("point_triple","C'est quoi le point triple de l'eau ?",
 );
 </script>
 <script>/* Regroupement final : thèmes et ordre des fiches */
-const THEME_DEF=[
+const THEME_DEF0=[
 {id:"culture",t:"Présentation & culture de marché",ids:["pitch","tsmc","capi_eu","actu","alumni","matieres","prix_neg","bloomberg","banques","dcm","classes_actifs","notionnels"]},
 {id:"macro",t:"Macro & banques centrales",ids:["pib","inflation","bc","maastricht","dette_deficit","italie","etf","taux_refi","bdf","macro2026","fed_bce","deflation","polmon","dette_pays","taux_reels","ordres_grandeur","france_senegal","desinflation"]},
 {id:"taux",t:"Taux, obligations & swaps",ids:["zc","zc10","forward_rate","zc_hausse","oat","euribor","swaps","trs","taux_sans_risque","future","cash_carry","fwd_fx","calc_conv","marche_taux","repo_def","dv01"]},
@@ -1255,6 +1255,8 @@ const THEME_DEF=[
 {id:"risk",t:"Performance & risque",ids:["sharpe","var_es","efficience","skew_kurt","sensi_produits"]},
 {id:"maths",t:"Maths, probas & brainteasers",ids:["perte50","plusmoins","variation_totale","cartes","boules","pieces","nains","as","de6","piece_truquee","jeu40","cinq_cartes","reflexes","jeu_symetrie","de_casino","anniversaire","avions","frais_2pct","gateau","chaussettes","deux_boites","filtration","adapte","point_triple"]}
 ];
+const _G=[["g1","Culture de marché & macro",["culture","macro"]],["g2","Taux & obligations",["taux"]],["g3","Options, Black-Scholes & volatilité",["opt","bs","hedge","vol"]],["g4","Produits : payoffs, exotiques & structurés",["pf","exo","struct"]],["g5","Risque, maths & brainteasers",["risk","maths"]]];
+const THEME_DEF=_G.map(g=>({id:g[0],t:g[1],ids:g[2].flatMap(k=>THEME_DEF0.find(t=>t.id===k).ids)}));
 const ALL=[];THEMES.forEach(t=>t.items.forEach(i=>ALL.push(i)));EX.forEach(i=>ALL.push(i));
 const BYID={};ALL.forEach(i=>BYID[i.id]=i);
 const ITEMS=[];
@@ -2202,7 +2204,497 @@ R.bl=function(){
 const _b=body;
 body=function(it){return _b(it)+`<textarea class="note" data-n="${it.id}" placeholder="Ma note perso sur cette notion…">${eh((S().notes[it.id])||"")}</textarea>`};
 document.addEventListener("input",e=>{const t=e.target;if(t.classList&&t.classList.contains("note")){const s=S();s.notes[t.dataset.n]=t.value;scheduleSave()}});
+window.EXTAPI={start,sv,R,uniq,SS,rec,S};
 renderFiches();
+})();
+</script>
+<script>/* Bibliothèque de schémas SVG : flux, payoffs, courbes */
+function dg(W,H,nodes,arrows){
+ let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a8f98"/></marker></defs>`;
+ nodes.forEach(n=>{const L=String(n.t).split("\n");s+=`<rect class="bx${n.c?" b"+n.c:""}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/>`;L.forEach((l,j)=>{s+=`<text x="${n.x+n.w/2}" y="${n.y+n.h/2-(L.length-1)*7.5+j*15+4}" text-anchor="middle">${esc(l)}</text>`})});
+ arrows.forEach(a=>{const[x1,y1]=a.a,[x2,y2]=a.b;s+=`<line class="ax" ${a.d?'stroke-dasharray="5 4"':""} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#ah)"/>`;if(a.t)s+=`<text class="bv" x="${(x1+x2)/2+(a.dx||0)}" y="${(y1+y2)/2+(a.dy===undefined?-6:a.dy)}" text-anchor="middle">${esc(a.t)}</text>`});
+ return svg(W,H,s)}
+const DG={
+ irs:()=>dg(520,150,[{x:10,y:45,w:150,h:60,t:"Payeur de fixe\n(client)",c:1},{x:360,y:45,w:150,h:60,t:"Receveur de fixe\n(banque)",c:2}],[{a:[162,62],b:[358,62],t:"paie le taux fixe K"},{a:[358,92],b:[162,92],t:"paie l'Euribor",dy:16}]),
+ asw:()=>dg(560,150,[{x:10,y:40,w:130,h:60,t:"Émetteur\ndu bond",c:3},{x:215,y:40,w:130,h:60,t:"Investisseur\n(détient le bond)",c:1},{x:420,y:40,w:130,h:60,t:"Banque\n(swap)",c:2}],[{a:[142,70],b:[213,70],t:"coupon fixe"},{a:[347,56],b:[418,56],t:"paie le fixe",dy:-6},{a:[418,86],b:[347,86],t:"Euribor + spread",dy:15}]),
+ cds:()=>dg(560,190,[{x:10,y:55,w:150,h:60,t:"Acheteur de\nprotection\n(short crédit)",c:1},{x:400,y:55,w:150,h:60,t:"Vendeur de\nprotection\n(long crédit)",c:2},{x:200,y:140,w:160,h:40,t:"Entité de référence (hors contrat)",c:0}],[{a:[162,72],b:[398,72],t:"prime : spread en pb par an"},{a:[398,100],b:[162,100],t:"si défaut : (1 − R) × N",d:1,dy:16},{a:[280,138],b:[280,118],d:1}]),
+ repo:()=>dg(560,200,[{x:10,y:40,w:140,h:120,t:"Emprunteur de cash\n(REPO)",c:1},{x:410,y:40,w:140,h:120,t:"Prêteur de cash\n(REVERSE REPO)",c:2}],[{a:[152,56],b:[408,56],t:"① le titre en garantie"},{a:[408,78],b:[152,78],t:"① le cash (valeur × (1 − haircut))",dy:15},{a:[152,124],b:[408,124],t:"② cash + intérêts à l'échéance"},{a:[408,146],b:[152,146],t:"② le titre est rendu",dy:15}]),
+ fxswap:()=>dg(560,200,[{x:10,y:30,w:120,h:40,t:"T0 : near (spot)",c:1},{x:300,y:30,w:150,h:40,t:"T : far (spot + points)",c:2},{x:10,y:120,w:240,h:50,t:"LHS : +A −B au near\n(achète A, emprunte A)",c:1},{x:300,y:120,w:250,h:50,t:"LHS : −A +B au far\n(vend A, rend A)",c:2}],[{a:[130,50],b:[298,50],t:"temps"},{a:[70,72],b:[70,118],d:1},{a:[375,72],b:[375,118],d:1}]),
+ ndf:()=>dg(560,170,[{x:10,y:50,w:150,h:60,t:"Acheteur de A\n(ex. USD/BRL)",c:1},{x:400,y:50,w:150,h:60,t:"Banque",c:2}],[{a:[162,68],b:[398,68],t:"T0 : strike K fixé, rien payé"},{a:[398,98],b:[162,98],t:"T : seulement N × (Fix − K)/Fix en USD",dy:16}]),
+ synth:()=>dg(560,170,[{x:5,y:50,w:165,h:60,t:"① Emprunte A\n(taux rA ask)",c:1},{x:198,y:50,w:165,h:60,t:"② Vend A au spot\n(bid)",c:2},{x:391,y:50,w:165,h:60,t:"③ Prête B\n(taux rB bid)",c:3}],[{a:[172,80],b:[196,80]},{a:[365,80],b:[389,80]}])
+};
+/* Payoffs : f(spot) → gain à l'échéance */
+function PFd(f,o={}){return plot({x:o.x||[70,130],y:o.y||[-20,30],xt:o.xt||[80,100,120],yt:o.yt||[-20,0,20],xf:o.xf,yf:o.yf,curves:[{f,c:o.c||1}],vl:o.vl,w:o.w||440,h:o.h||230,xl:o.xl||"Spot à l'échéance",yl:o.yl||"Gain / perte"})}
+const clp=(x,a,b)=>Math.min(Math.max(x,a),b),ppx=x=>Math.max(x,0);
+const PF={
+ longcall:{n:"Long call",f:s=>ppx(s-100),o:{y:[-5,30],yt:[0,10,20,30]}},
+ longput:{n:"Long put",f:s=>ppx(100-s),o:{y:[-5,30],yt:[0,10,20,30]}},
+ shortcall:{n:"Short call",f:s=>-ppx(s-100),o:{y:[-30,5],yt:[-30,-20,-10,0]}},
+ shortput:{n:"Short put",f:s=>-ppx(100-s),o:{y:[-30,5],yt:[-30,-20,-10,0]}},
+ forward:{n:"Forward acheté (long)",f:s=>s-100,o:{y:[-30,30],yt:[-30,0,30]}},
+ callspread:{n:"Call spread acheté (100/110)",f:s=>clp(s-100,0,10),o:{y:[-3,14],yt:[0,10]}},
+ putspread:{n:"Put spread acheté (100/90)",f:s=>clp(100-s,0,10),o:{y:[-3,14],yt:[0,10]}},
+ straddle:{n:"Long straddle (call + put ATM)",f:s=>Math.abs(s-100),o:{y:[-3,32],yt:[0,10,20,30]}},
+ strangle:{n:"Long strangle (put 90 + call 110)",f:s=>ppx(90-s)+ppx(s-110),o:{y:[-3,22],yt:[0,10,20],xt:[80,90,100,110,120]}},
+ butterfly:{n:"Long butterfly (90/100/110)",f:s=>ppx(s-90)-2*ppx(s-100)+ppx(s-110),o:{y:[-3,14],yt:[0,10],xt:[80,90,100,110,120]}},
+ rr:{n:"Risk reversal (long call 110, short put 90)",f:s=>ppx(s-110)-ppx(90-s),o:{y:[-22,22],yt:[-20,0,20],xt:[80,90,100,110,120]}},
+ collar:{n:"Collar (long actif, long put 90, short call 110)",f:s=>clp(s,90,110)-100,o:{y:[-14,14],yt:[-10,0,10],xt:[80,90,100,110,120]}},
+ coveredcall:{n:"Covered call (long actif, short call 110)",f:s=>Math.min(s,110)-100,o:{y:[-32,14],yt:[-30,-15,0,10],xt:[70,90,110,130]}},
+ koup:{n:"Call à barrière désactivante haute (KO 120)",f:s=>s<120?ppx(s-100):0,o:{y:[-3,24],yt:[0,10,20],xt:[80,100,120]}},
+ digital:{n:"Digitale call (paie un montant fixe si S > K)",f:s=>s>100?10:0,o:{y:[-3,14],yt:[0,10]}},
+ rc:{n:"Reverse convertible (barrière 70)",f:s=>s>=70?8:(s-100)+8,o:{x:[40,140],y:[-62,14],xt:[40,70,100,130],yt:[-60,-30,0],vl:[{x:70,l:"barrière"}]}},
+ dcd:{n:"Dual Currency Deposit (vend un call EURUSD)",f:s=>s<1.1255?2:2+(1.1255/s-1)*100,o:{x:[1.05,1.2],y:[-6,4],xt:[1.05,1.1255,1.2],yt:[-4,0,2],xf:v=>v.toFixed(3),vl:[{x:1.1255,l:"K"}]}},
+ ratiofwd:{n:"Ratio forward (achat à K, ×2 sous K)",f:s=>s>=1.285?s-1.285:2*(s-1.285),o:{x:[1.15,1.4],y:[-0.3,0.15],xt:[1.15,1.285,1.4],yt:[-0.2,0,0.1],xf:v=>v.toFixed(3),yf:v=>v.toFixed(2)}},
+ rangefwd:{n:"Range forward (achat à 1,25 bas / 1,35 haut)",f:s=>s>=1.35?s-1.35:(s<=1.25?s-1.25:0),o:{x:[1.15,1.45],y:[-0.14,0.14],xt:[1.15,1.25,1.35,1.45],yt:[-0.1,0,0.1],xf:v=>v.toFixed(2),yf:v=>v.toFixed(2)}},
+ trf:{n:"TRF (gain plafonné par la cible, perte illimitée)",f:s=>Math.min(s-1.275,0.10),o:{x:[1.15,1.45],y:[-0.2,0.16],xt:[1.15,1.275,1.45],yt:[-0.1,0,0.1],xf:v=>v.toFixed(3),yf:v=>v.toFixed(2)}},
+ abf:{n:"ABF (accumulateur à barrière KO 1,35)",f:s=>s>=1.35?0:(s>=1.2625?s-1.2625:2*(s-1.2625)),o:{x:[1.15,1.45],y:[-0.3,0.12],xt:[1.15,1.2625,1.35,1.45],yt:[-0.2,0,0.1],xf:v=>v.toFixed(3),yf:v=>v.toFixed(2),vl:[{x:1.35,l:"KO"}]}}
+};
+const pfSvg=(k,mini)=>{const p=PF[k];return PFd(p.f,{...p.o,...(mini?{w:250,h:140}:{})})};
+/* Courbes de taux */
+const zc=t=>2+2.2*(1-Math.exp(-t/4)),parc=t=>zc(t)-0.08*t*Math.exp(-t/9);
+const CV={
+ n:t=>2+2*(1-Math.exp(-t/4)),
+ inv:t=>4.6-1.2*(1-Math.exp(-t/5)),
+ flat:t=>3.5+0.05*t/10
+};
+function yc(b,a,o={}){return plot({x:[0,30],y:[0,6],xt:[2,5,10,20,30],yt:[1,2,3,4,5],yf:v=>v+" %",curves:[{f:b,c:5,dash:1},{f:a,c:2}],xl:"Maturité (années)",yl:"Taux",w:440,h:230})}
+const MOVES={
+ bullst:{n:"Bull steepener (courts ↓ plus que longs : baisses de taux pricées)",b:t=>CV.n(t),a:t=>CV.n(t)-1.0*Math.exp(-t/6)-0.1},
+ bearst:{n:"Bear steepener (longs ↑ plus que courts : inflation, prime de terme)",b:t=>CV.n(t),a:t=>CV.n(t)+0.9*(1-Math.exp(-t/8))+0.05},
+ bullfl:{n:"Bull flattener (longs ↓ plus que courts)",b:t=>CV.n(t),a:t=>CV.n(t)-0.9*(1-Math.exp(-t/8))-0.05},
+ bearfl:{n:"Bear flattener (courts ↑ plus que longs : hausses pricées)",b:t=>CV.n(t),a:t=>CV.n(t)+1.0*Math.exp(-t/6)+0.1}
+};
+const bondP=(y,c=4,n=5)=>{let p=0;for(let t=1;t<=n;t++)p+=c/Math.pow(1+y,t);return p+100/Math.pow(1+y,n)};
+function py(f,o={}){return plot({x:[0.01,0.09],y:[80,125],xt:[0.02,0.04,0.06,0.08],xf:v=>(v*100)+" %",yt:[80,90,100,110,120],curves:[{f,c:o.c||1},...(o.extra||[])],pt:o.pt,xl:"Rendement",yl:"Prix",w:440,h:230,hl:o.hl})}
+/* Smile / skew */
+function smile(f,o={}){return plot({x:[80,120],y:[4,14],xt:[80,90,100,110,120],xf:v=>v+" %",yt:[6,8,10,12],yf:v=>v+" %",curves:[{f,c:1}],xl:"Strike (% du spot)",yl:"Vol implicite",w:440,h:230,vl:[{x:100,l:"ATM"}]})}
+</script><script>/* Fixed Income : fiches par grands thèmes */
+const FI_TH=[
+ {id:"f1",t:"Obligations : prix, rendement, duration, risques",ids:["fi_prix","fi_dur","fi_yld","fi_risk"]},
+ {id:"f2",t:"Courbe des taux, swaps de taux & futures",ids:["fi_courbe","fi_mvt","fi_irs","fi_fut","fi_fra"]},
+ {id:"f3",t:"Spreads, crédit, CDS & repo",ids:["fi_asw","fi_cds","fi_pd","fi_repo"]},
+ {id:"f4",t:"Linkers, banques centrales & taux de référence",ids:["fi_link","fi_bc","fi_rfr"]},
+ {id:"f5",t:"Marchés, conventions & structures de bonds",ids:["fi_mkt","fi_struct"]}
+];
+const FI_IT=[
+I("fi_prix","Prix et rendement d'une obligation : pourquoi vont-ils en sens inverse ?",
+ R`Le prix est la <b>somme des flux futurs actualisés</b> au rendement $y$ : $P=\sum \dfrac{C}{(1+y)^t}+\dfrac{N}{(1+y)^n}$. Si $y$ monte, on divise par un nombre plus grand : le prix <b>baisse</b>.`,
+ [tbl(["Situation","Prix"],[["coupon > rendement","prix > 100 (au-dessus du pair, « premium »)"],["coupon = rendement","prix = 100 (au pair)"],["coupon < rendement","prix < 100 (« discount »)"]]),
+  R`La courbe est <b>convexe</b> : une baisse de taux fait gagner <i>plus</i> qu'une hausse de même taille ne fait perdre.`,
+  R`Le temps qui passe ramène le prix vers 100 à l'échéance (« pull to par »).`],
+ ()=>[py(y=>bondP(y),{pt:[{x:0.04,y:100,l:"coupon 4 % = rendement : prix 100",c:3,dy:-10}]}),cap("Obligation 5 ans, coupon 4 % : plus le rendement monte, plus le prix baisse, en courbe (convexité).")]),
+I("fi_dur","Duration, sensibilité, DV01 : comment mesurer le risque de taux ?",
+ R`La <b>sensibilité</b> (duration modifiée $D_{mod}$) donne la variation en % du prix pour +1 % de rendement : $\dfrac{\Delta P}{P}\approx -D_{mod}\,\Delta y$. La duration de Macaulay est la maturité moyenne pondérée des flux ; $D_{mod}=D_{Mac}/(1+y)$.`,
+ [R`Zéro-coupon : $D_{Mac}$ = maturité. Coupon plus élevé ⇒ duration plus <b>faible</b> (l'argent revient plus tôt). Maturité plus longue ⇒ duration plus forte.`,
+  R`<b>DV01</b> = perte en € pour +1 point de base (0,01 %) : $DV01=D_{mod}\times P\times 0{,}0001$. Ex. $D_{mod}=5$, valeur 1 M€ ⇒ $5\times10^6\times10^{-4}=500$ € par pb.`,
+  R`Pour les grands mouvements on ajoute la convexité : $\dfrac{\Delta P}{P}\approx -D\,\Delta y+\tfrac12 C\,\Delta y^2$ (le terme en plus est toujours positif pour une obligation vanille).`,
+  tbl(["Facteur","Duration"],[["maturité ↑","↑"],["coupon ↑","↓"],["rendement ↑","↓ (légèrement)"],["FRN (taux variable)","≈ proche de 0"]])],
+ ()=>[py(y=>bondP(y),{extra:[{f:y=>100-5*(y-0.04)*100*0.9,c:2,dash:1}],pt:[{x:0.04,y:100,l:"tangente = duration",c:2,dy:-10}]}),cap("La tangente (trait pointillé) est la duration : en dessous de la vraie courbe, d'où le bonus de convexité.")]),
+I("fi_yld","YTM, current yield, YTC, YTW et prix coté (clean / dirty)",
+ R`<b>YTM</b> : le taux qui égalise prix et flux jusqu'à l'échéance. <b>Current yield</b> = coupon / prix (ignore le gain ou la perte à l'échéance). <b>YTC</b> : rendement si l'émetteur rappelle à la première date de call. <b>YTW</b> = le plus bas de tous les scénarios (prudent).`,
+ [R`Le prix coté est <b>clean</b> (sans coupon couru). On paie le <b>dirty</b> = clean + couru. Couru = coupon × (jours écoulés / jours de la période). Donc dirty ≥ clean (au détachement du coupon, le couru retombe à 0).`,
+  R`Obligation callable au-dessus du pair : on regarde le YTW (souvent le YTC). Callable et putable : la convexité d'une callable devient <b>négative</b> quand les taux baissent (prix plafonné).`,
+  R`Exemple : coupon 5 %, prix clean 98, 90 jours écoulés sur 360 : couru = 5 × 90/360 = 1,25 ; dirty = 99,25.`],
+ ()=>[py(y=>bondP(y),{extra:[{f:y=>Math.min(bondP(y),104),c:4,dash:1}],pt:[]}),cap("Plein : vanille. Pointillé rouge : callable, prix plafonné quand les taux baissent (convexité négative).")]),
+I("fi_risk","Les 8 risques d'une obligation",
+ R`Une obligation à taux fixe n'est « sûre » que si on la garde jusqu'à l'échéance <i>et</i> que l'émetteur paie. Le rendement = taux sans risque + spread (prime de défaut et de liquidité).`,
+ [tbl(["Risque","Ce qui se passe","Mesure / couverture"],[["Marché (taux)","taux ↑ ⇒ prix ↓","duration ; futures, IRS"],["Défaut (crédit)","l'émetteur ne paie pas","rating, spread, CDS"],["Réinvestissement","coupons replacés plus bas","zéro-coupon"],["Remboursement anticipé","call quand les taux baissent","YTW, convexité"],["Change","flux en autre devise","FX swap / forward"],["Inflation","pouvoir d'achat rogné","linkers"],["Liquidité","revente avec concession","bid/ask, encours"],["Spread","élargissement du spread","spread duration, CDS"]]),
+  R`Mnémo du cours : <b>M-D-R-R-C-I-L-S</b>.`]),
+I("fi_courbe","Courbe des taux : par, spot (zéro-coupon) et forward",
+ R`Le <b>taux spot</b> $z_T$ est le rendement d'un zéro-coupon à $T$. Le <b>taux par</b> est le coupon qui fait valoir l'obligation 100. Le <b>forward</b> est le taux implicite entre deux dates futures, déduit de deux spots.`,
+ [R`Forward : $(1+z_2)^2=(1+z_1)\,(1+f_{1,2})$, d'où $f_{1,2}=\dfrac{(1+z_2)^2}{1+z_1}-1$. Ex. $z_1=2\,\%$, $z_2=3\,\%$ : $f=1{,}03^2/1{,}02-1\approx 4\,\%$.`,
+  R`<b>Bootstrapping</b> : on déduit les spots un par un à partir des prix d'obligations (on part du court terme et on remonte).`,
+  R`Courbe croissante ⇒ les forwards sont <b>au-dessus</b> des spots ; courbe inversée ⇒ en dessous.`],
+ ()=>[plot({x:[0,30],y:[0,6],xt:[2,5,10,20,30],yt:[1,2,3,4,5],yf:v=>v+" %",curves:[{f:parc,c:1,l:"par"},{f:zc,c:2,l:"spot (zéro-coupon)"},{f:t=>zc(t)+0.35*(1-Math.exp(-t/6)),c:3,l:"forward"}],xl:"Maturité (années)",yl:"Taux",w:440,h:230})]),
+I("fi_mvt","Steepener, flattener, bull, bear : lire les mouvements de courbe",
+ R`<b>Steepening</b> : l'écart long − court <b>augmente</b>. <b>Flattening</b> : il <b>diminue</b>. <b>Bull</b> : les taux baissent (prix ↑). <b>Bear</b> : les taux montent (prix ↓). Le mot bull/bear dit le sens du niveau, le mot steepener/flattener dit la pente.`,
+ [tbl(["Mouvement","Ce qui bouge","Contexte typique"],[["Bull steepener","courts ↓↓, longs ↓","baisses de taux de la banque centrale"],["Bear steepener","longs ↑↑","inflation, déficit, prime de terme"],["Bull flattener","longs ↓↓","fuite vers la qualité, récession"],["Bear flattener","courts ↑↑","hausses de taux de la banque centrale"]]),
+  R`<b>Carry</b> : gain de portage (coupon − coût de financement). <b>Roll-down</b> : gain quand le titre « descend » la courbe en vieillissant (courbe croissante ⇒ le rendement baisse, le prix monte).`,
+  R`<b>5s10s</b> : écart 10 ans − 5 ans. Un « flattener 5s10s » parie que cet écart baisse.`],
+ ()=>[yc(MOVES.bullst.b,MOVES.bullst.a),cap("Pointillé : avant. Plein : après (bull steepener : les courts baissent plus que les longs).")]),
+I("fi_irs","Swap de taux (IRS) : payeur, receveur, valeur",
+ R`Un IRS échange un taux <b>fixe</b> contre un taux <b>variable</b> (Euribor, €STR…) sur un nominal notionnel, sans échange du nominal. Le <b>payeur</b> paie le fixe et reçoit le variable ; le <b>receveur</b> fait l'inverse.`,
+ [R`Taux swap « par » : le fixe qui rend la valeur du swap nulle au départ. Si les taux montent, le <b>payeur</b> gagne (il reçoit un variable plus élevé), comme s'il était <i>short</i> d'une obligation à taux fixe.`,
+  R`Le receveur de fixe est <b>long duration</b> (gagne si les taux baissent). Le payeur est <b>short duration</b>.`,
+  R`Usage : transformer un prêt variable en fixe (je paie le fixe, je reçois le variable qui compense mon intérêt variable) ; ou l'inverse.`],
+ ()=>[DG.irs()]),
+I("fi_fut","Future Euribor : coter, couvrir avec un DV01",
+ R`Le future Euribor 3 mois cote <b>100 − taux</b>. Un point de prix = 1 % ; <b>1 pb vaut 25 €</b> pour un contrat de 1 M€ (1 M€ × 0,01 % × 3/12). Acheter le future = parier sur la <b>baisse</b> des taux.`,
+ [R`Prix 97,50 ⇒ taux implicite 2,50 %. Si le prix passe à 97,60, le taux est 2,40 % : l'acheteur gagne $10\ \text{pb}\times25=250$ € par contrat.`,
+  R`<b>Couverture par DV01</b> : nombre de contrats = DV01 du portefeuille / DV01 d'un contrat. Ex. portefeuille DV01 = 5 000 €/pb ; contrat = 25 €/pb ⇒ 200 contrats (vendre si je veux me couvrir contre une hausse des taux).`],
+ ()=>[plot({x:[0,5],y:[95,100],xt:[0,1,2,3,4,5],yt:[95,96,97,98,99,100],curves:[{f:x=>100-x,c:1}],pt:[{x:2.5,y:97.5,l:"97,50 ⇔ 2,50 %",c:2}],xl:"Taux implicite (%)",yl:"Prix du future",w:380,h:220})]),
+I("fi_fra","FRA, OIS et taux de référence sans risque (RFR)",
+ R`Un <b>FRA</b> fixe aujourd'hui un taux pour une période future. Règlement en <b>début</b> de période, sur la différence actualisée : $\dfrac{N\,(L-K)\,\tau}{1+L\,\tau}$ ($L$ taux constaté, $K$ taux fixé, $\tau$ durée).`,
+ [R`Un <b>OIS</b> est un swap dont la jambe variable est un taux au jour le jour composé (€STR, SOFR, SONIA). Les RFR : SOFR (USD), €STR (EUR), SONIA (GBP), SARON (CHF), TONAR (JPY).`,
+  R`Un FRA <b>3×6</b> couvre la période qui démarre dans 3 mois et dure 3 mois. Acheteur de FRA = emprunteur : il fixe son taux d'emprunt, gagne si le taux monte.`]),
+I("fi_asw","Asset swap, G-spread, I-spread, Z-spread, OAS",
+ R`L'<b>asset swap</b> transforme une obligation à taux fixe en taux variable : l'investisseur garde le bond et paie le coupon fixe dans un swap contre « Euribor + spread ». Ce spread mesure la <b>prime de crédit</b> du bond par rapport au swap.`,
+ [tbl(["Spread","Référence"],[["G-spread","vs courbe des souverains"],["I-spread","vs courbe swap"],["Z-spread","spread constant sur toute la courbe zéro-coupon"],["OAS","Z-spread corrigé de l'option (call)"]]),
+  R`Le <b>swap spread</b> = taux swap − taux souverain de même maturité. Relation : spread de crédit ≈ G-spread − swap spread.`],
+ ()=>[DG.asw()]),
+I("fi_cds","CDS : acheteur et vendeur de protection",
+ R`Le <b>CDS</b> est une assurance contre le défaut. L'acheteur de protection paie une <b>prime</b> périodique (le spread, en pb par an) ; si un <b>événement de crédit</b> survient, le vendeur paie $(1-R)\times$ nominal ($R$ = taux de recouvrement).`,
+ [R`Approximation : probabilité de défaut annuelle $p\approx \dfrac{S}{1-R}$. Ex. spread 120 pb, $R=40\,\%$ : $p\approx 1{,}2\,\%/0{,}6=2\,\%$.`,
+  R`L'acheteur de protection est <b>short crédit</b> (gagne si le spread s'élargit) ; le vendeur est <b>long crédit</b> (il encaisse la prime, comme un détenteur du bond).`,
+  R`<b>CS01</b> : variation de valeur pour 1 pb de spread. Cadre de documentation : ISDA ; événements de crédit : faillite, non-paiement, restructuration.`],
+ ()=>[DG.cds()]),
+I("fi_pd","PD, LGD, EAD, perte attendue et rating",
+ R`Perte attendue : $EL=PD\times LGD\times EAD$. $PD$ = probabilité de défaut, $LGD=1-R$ = perte en cas de défaut, $EAD$ = exposition au défaut. La perte <b>inattendue</b> (UL) est l'écart autour de EL, couverte par le capital.`,
+ [R`Ex. $PD=2\,\%$, $LGD=60\,\%$, $EAD=10$ M€ : $EL=0{,}02\times0{,}6\times10=0{,}12$ M€.`,
+  R`<b>Wrong-way risk</b> : l'exposition augmente quand la qualité de la contrepartie se dégrade (ex. acheter une protection CDS à une banque très exposée au même émetteur).`,
+  R`Seuil investment grade : BBB− (S&P/Fitch) ou Baa3 (Moody's) ; en dessous : high yield.`]),
+I("fi_repo","Repo et reverse repo",
+ R`Un <b>repo</b> est un emprunt de cash garanti par un titre : je vends le titre et je le rachète plus cher à terme (la différence = intérêt, le « repo rate »). Le <b>reverse repo</b> est l'opération vue du prêteur de cash.`,
+ [R`<b>Haircut</b> : décote sur la valeur du collatéral (cash prêté = valeur × (1 − haircut)) ; protège le prêteur. <b>GC</b> (general collateral) : n'importe quel titre éligible ; <b>special</b> : un titre précis très demandé, souvent à taux plus bas.`],
+ ()=>[DG.repo()]),
+I("fi_link","Obligations indexées sur l'inflation (linkers) et breakeven",
+ R`Un <b>linker</b> (OATi, OAT€i…) a un nominal indexé sur l'inflation par un <b>coefficient d'indexation</b> ; les coupons réels s'appliquent sur ce nominal ajusté. Il protège le pouvoir d'achat.`,
+ [R`<b>Breakeven d'inflation</b> ≈ taux nominal − taux réel (même maturité). Ex. nominal 3,0 %, réel 0,8 % ⇒ breakeven ≈ 2,2 %. Si l'inflation réalisée est supérieure, le linker bat le nominal.`,
+  R`Un linker a une sensibilité aux taux <b>réels</b>, pas aux taux nominaux.`]),
+I("fi_bc","Banques centrales : corridor, QE, QT, outils",
+ R`La BCE encadre l'€STR par un <b>corridor</b> : taux de la facilité de dépôt (plancher, DFR) < taux des opérations principales (MRO) < taux de la facilité de prêt marginal (plafond, MLF).`,
+ [R`<b>QE</b> : la banque centrale achète des titres ⇒ demande ↑, rendements ↓, liquidité ↑. <b>QT</b> : l'inverse (ne réinvestit pas ou vend).`,
+  R`Autres outils : <b>LTRO/TLTRO</b> (prêts longs aux banques), <b>OMT / TPI</b> (soutien aux spreads souverains), <b>forward guidance</b>. Marchés : le <b>WIRP</b> (Bloomberg) affiche les anticipations de taux directeurs.`,
+  R`Seule la <b>surprise</b> bouge les prix : une hausse déjà anticipée est déjà dans la courbe.`],
+ ()=>[plot({x:[0,10],y:[0,6],xt:[],yt:[1.5,3,4.5],yf:v=>v+" %",curves:[{f:x=>4.5,c:4,l:"facilité de prêt (plafond)"},{f:x=>3.5,c:1,l:"MRO"},{f:x=>2.5,c:3,l:"facilité de dépôt (plancher)"}],w:420,h:200,yl:"Taux directeurs"}),cap("L'€STR évolue dans le corridor, en général près du plancher.")]),
+I("fi_rfr","SOFR, €STR, SONIA : pourquoi remplacer les Libor / Euribor ?",
+ R`Après les scandales de manipulation du Libor, les marchés ont adopté des taux <b>sans risque, au jour le jour, basés sur des transactions réelles</b> (RFR) : SOFR, €STR, SONIA, SARON, TONAR. Le Libor, lui, était déclaratif et incluait une prime de crédit bancaire.`,
+ [R`Un RFR est publié <b>après</b> la période (« backward-looking »), alors que l'Euribor 3 mois est un taux à terme annoncé en début de période. Les swaps modernes composent le RFR (OIS).`]),
+I("fi_mkt","Souverains, ISIN, coupons et conventions de marché",
+ R`Faits à connaître : OAT (France) coupon <b>annuel</b>, ISIN en <b>FR</b>…; Bund (Allemagne) annuel; BTP (Italie) <b>semestriel</b>; Gilt (UK) semestriel; Treasury US semestriel. Un <b>tap</b> = réémission de la même ligne : l'encours augmente.`,
+ [R`<b>Encours</b> (outstanding) = nominal émis − nominal racheté. Ne pas confondre avec la <b>coupure</b> minimale (1 € pour une OAT).`,
+  R`US Treasuries cotés en <b>32èmes</b> : 99-16 = 99 + 16/32 = 99,50.`]),
+I("fi_struct","FRN, covenants, covered bonds : structures de bonds",
+ R`<b>FRN</b> : coupon = taux de référence + marge (QM). Prix ≈ 100 à chaque détachement, duration ≈ 0 : peu sensible aux taux, mais sensible au crédit.`,
+ [R`<b>Covenants</b> : engagements de l'émetteur envers les porteurs (ratios, limites d'endettement). <b>Covered bond</b> : obligation de banque garantie par un panier d'actifs (prêts hypothécaires) avec recours sur l'émetteur : risque faible.`,
+  R`Séniorité : senior > subordonnée (ordre de remboursement) ; la subordonnée rapporte plus (spread plus élevé).`])
+];
+</script><script>/* FX Markets : fiches par grands thèmes */
+const FX_TH=[
+ {id:"x1",t:"Cotation, spot, P&L et cross",ids:["fx_cote","fx_pnl","fx_cross","fx_mkt"]},
+ {id:"x2",t:"Forward, points et arbitrage",ids:["fx_fwd","fx_arb"]},
+ {id:"x3",t:"Swaps de change et NDF",ids:["fx_swap","fx_ndf"]},
+ {id:"x4",t:"Options FX, delta et volatilité",ids:["fx_opt","fx_delta","fx_vol"]},
+ {id:"x5",t:"Exotiques, structurés et couverture",ids:["fx_exo","fx_struct","fx_hedge","fx_mtm"]}
+];
+const FX_IT=[
+I("fx_cote","Lire une cotation : A (asset), B (base), bid et ask",
+ R`<b>EURUSD 1,0850 / 1,0855</b> : A = EUR (1re devise, « asset »), B = USD (2e devise, devise de règlement et de P&L). 1 EUR = 1,0850 USD à la vente (bid), 1,0855 USD à l'achat (ask).`,
+ [R`À <b>gauche (bid)</b> la banque achète A, donc je <b>vends</b> A. À <b>droite (ask)</b> la banque vend A, donc j'<b>achète</b> A. Acheter B = vendre A.`,
+  R`Le <b>spread</b> = ask − bid. Plus la devise est liquide, plus il est serré. Le <b>pip</b> est la 4e décimale (0,0001) ; pour le JPY la 2e décimale (0,01).`,
+  R`Spot = livraison à <b>T+2</b> jours ouvrés (sauf USD/CAD, USD/TRY, USD/RUB en T+1).`,
+  R`Ordre de priorité pour être A : EUR > GBP, AUD, NZD > USD > autres.`]),
+I("fx_pnl","P&L en FX : suivre l'argent",
+ R`Le P&L se calcule <b>en B</b> : flux de chaque jambe, net par devise, puis on convertit le solde restant en B au cours de clôture (bon côté).`,
+ [R`Position longue en A : je ferme au <b>bid</b>. Courte : au <b>ask</b>.`,
+  R`Ex. j'achète 10 M EUR à 1,1061 et je revends à 1,1065 : P&L = 10 M × (1,1065 − 1,1061) = <b>+4 000 USD</b>. Nominal en B ⇒ on divise par le cours pour avoir A.`,
+  R`Aller-retour au même cours : le seul coût est le <b>spread</b>.`]),
+I("fx_cross","Cross rates : comment calculer EURJPY, GBPCHF…",
+ R`Un cross est une paire sans USD, déduite de deux paires contre USD. Toujours dans le sens <b>le plus défavorable</b> : on combine les cours pour que le spread final soit plus large.`,
+ [R`Straight (USD au milieu) : EURJPY = EURUSD × USDJPY ; bid × bid, ask × ask. Ex. 1,10 × 150 = 165.`,
+  R`Quotient : CADMXN = USDMXN / USDCAD ; bid = bid₁/ask₂ et ask = ask₁/bid₂.`]),
+I("fx_mkt","Le marché FX en chiffres et conventions",
+ R`Marché <b>OTC</b> (97 %), ouvert 24 h / 5 j ; le plus gros marché du monde (≈ 7 500 Md USD/jour en 2022, BIS). L'USD intervient dans <b>88 %</b> des transactions. Londres ≈ 38 % du volume, New York 19 %.`,
+ [R`Circuit : price taker (client) vs price maker (banque). Canaux : téléphone, brokers, EBS, Refinitiv, plateformes multi-banques (FXall, 360T). Surnoms : cable = GBPUSD ; swissie = USDCHF ; loonie = CAD.`,
+  R`Histoire : étalon-or → Bretton Woods (1944, changes fixes) → fin de la convertibilité (1971) → changes flottants → euro (1999).`]),
+I("fx_fwd","Forward : prix, points, contango et backwardation",
+ R`$F=S\times\dfrac{1+r_B\,t}{1+r_A\,t}$ avec $t$ = jours/360. La devise au taux <b>le plus haut</b> se déprécie à terme : elle vaut moins en forward.`,
+ [R`$r_B>r_A$ ⇒ $F>S$ : <b>contango</b>, points positifs. $r_A>r_B$ ⇒ $F<S$ : <b>backwardation</b>, points négatifs.`,
+  R`Ex. EURUSD $S=1{,}1000$, $r_{USD}=4\,\%$, $r_{EUR}=2\,\%$, 1 an : $F=1{,}10\times1{,}04/1{,}02\approx1{,}1216$ (points +216 pips).`,
+  R`Le forward est <b>répliqué</b> : emprunt d'une devise, vente au spot, prêt de l'autre. Aucune vue sur la direction du spot : seulement les taux. Vendre A à terme en contango <b>encaisse</b> les points.`],
+ ()=>[DG.synth(),cap("Vendre A à terme = emprunter A, le vendre au spot, prêter B.")]),
+I("fx_arb","Arbitrage : forward bancaire vs forward théorique",
+ R`Si le forward coté par la banque sort de la fourchette du forward théorique (calculé avec les taux de marché bid/ask), on arbitre : on traite avec la banque et on réplique l'inverse.`,
+ [R`Sell synthétique = emprunter A (rA ask) + vendre A spot (bid) + prêter B (rB bid). Buy synthétique = emprunter B (rB ask) + acheter A spot (ask) + prêter A (rA bid).`,
+  R`Banque trop <b>basse</b> (ask banque < bid théorique) : j'achète à la banque, je revends le synthétique. Banque trop <b>haute</b> (bid banque > ask théorique) : je vends à la banque, j'achète le synthétique. Dans la fourchette : rien à faire.`,
+  R`Gain = écart de cotation × nominal, sans risque de marché.`]),
+I("fx_swap","Swap de change : near leg, far leg, LHS et RHS",
+ R`Un <b>swap de change</b> = deux opérations inverses avec la même contrepartie : <b>near</b> (spot) et <b>far</b> (spot + points). On cote seulement les <b>points</b> = far − near.`,
+ [R`<b>LHS</b> : j'achète A au near puis je vends A au far ⇒ j'<b>emprunte A</b>, je prête B. <b>RHS</b> : l'inverse ⇒ j'emprunte B, je prête A.`,
+  R`Points positifs ($r_B>r_A$) : le RHS paie, le LHS reçoit. Points négatifs : le LHS paie, le RHS reçoit.`,
+  R`Sert à décaler un flux, emprunter/prêter une devise sans risque de change, ou rouler une couverture. Comparer le <b>taux implicite</b> du swap au taux réel : pour prêter on prend le plus haut, pour emprunter le plus bas.`],
+ ()=>[DG.fxswap()]),
+I("fx_ndf","NDF : forward sur devise non convertible",
+ R`<b>NDF</b> (non-deliverable forward) : forward sur une devise à contrôle des capitaux (BRL, KRW, INR, TWD, CNY, PHP…). <b>Pas de livraison</b>, un seul flux réglé en devise libre (USD) à partir d'un <b>fixing</b> fixé 2 jours ouvrés avant l'échéance.`,
+ [R`Acheteur de A : $N_A\,\dfrac{Fix-K}{Fix}$ (en A) ou $N_B\,(1/K-1/Fix)$ si nominal en B. Le spot du jour n'intervient pas.`,
+  R`Le prix NDF vient de l'offre et de la demande offshore : il peut s'écarter du forward livrable théorique (pas d'arbitrage simple).`],
+ ()=>[DG.ndf()]),
+I("fx_opt","Options FX : call, put, prime, intrinsèque et temps",
+ R`Call EURUSD = droit d'<b>acheter</b> l'EUR au strike K (= vendre USD). Put EURUSD = droit de <b>vendre</b> l'EUR à K. Un call sur A est un put sur B. L'acheteur paie la prime et risque au plus la prime ; le vendeur encaisse la prime et porte le risque.`,
+ [R`Prix = <b>intrinsèque + valeur temps</b>. Call : $\max(S-K,0)$ ; put : $\max(K-S,0)$. ITM > 0, ATM ≈ 0, OTM = 0.`,
+  R`Break-even : call K + prime ; put K − prime. Prime en % de A : intrinsèque divisé par S ; prime en B : on divise par K.`,
+  R`Jamais vendre une option pour se couvrir : prime encaissée, risque illimité.`],
+ ()=>[pfSvg("longcall"),cap("Long call : perte limitée à la prime, gain illimité à la hausse.")]),
+I("fx_delta","Delta et Greeks d'une option FX",
+ R`<b>Delta</b> : de combien l'option se comporte comme A. Call : 0 → +100 %, put : −100 % → 0, ATM ≈ ±50 %. Delta 25 % sur 10 M EUR ≈ être long 2,5 M EUR. C'est aussi, grossièrement, la probabilité de finir ITM.`,
+ [R`Call spread long (achat K₁, vente K₂ > K₁) : $\Delta=\Delta(K_1)-\Delta(K_2)$, donc inférieur au delta du call seul.`,
+  R`<b>Vega</b> : sensibilité à la volatilité (acheteur d'option = long vega). <b>Theta</b> : perte de valeur due au temps (acheteur : négatif). <b>Rho</b> : sensibilité aux taux (un rho par devise).`,
+  R`Vega et theta sont maximaux ATM et sur les longues maturités.`]),
+I("fx_vol","Volatilité : implicite, smile, skew, risk reversal, butterfly",
+ R`La vol <b>implicite</b> est déduite du prix des options ; la vol <b>historique</b> est calculée sur le passé. Seul paramètre « maison » dans Black-Scholes FX : $F=Se^{(r_B-r_A)t}$ puis formule habituelle.`,
+ [R`<b>Risk reversal</b> $RR=\sigma_{call}-\sigma_{put}$ (25Δ) : mesure le <b>skew</b>. RR < 0 : les puts valent plus cher que les calls (peur d'une baisse de A).`,
+  R`<b>Butterfly</b> : mesure la <b>courbure</b> (smile). Les ailes valent plus cher que l'ATM ⇒ BF > 0 : le marché craint les gros mouvements dans les deux sens.`,
+  R`Marchés FX : <b>sticky delta</b> (la vol dépend du delta). Structure par terme : souvent croissante avec la maturité ; décroissante en cas de stress à court terme.`],
+ ()=>[smile(k=>6+0.012*(k-100)*(k-100)-0.08*(k-100)),cap("Smile asymétrique : les strikes bas (puts OTM) ont une vol plus haute que les strikes hauts, ici RR < 0.")]),
+I("fx_exo","Exotiques : barrière, digitale, Asian",
+ R`<b>Barrière</b> : l'option s'active (knock-in) ou se désactive (knock-out) si le spot touche un niveau. Une barrière désactivante <b>coûte moins cher</b> que la vanille, et une fois désactivée vaut 0.`,
+ [R`<b>Digitale</b> : paie un montant fixe si S > K (call) à l'échéance, sinon 0. <b>Asian</b> : payoff sur la <b>moyenne</b> du spot, moins cher qu'une vanille (la moyenne lisse la vol).`,
+  R`Une option à barrière désactivée = zéro, pas la vanille.`],
+ ()=>[pfSvg("koup"),cap("Call knock-out : au-delà de la barrière (120), le payoff tombe à 0.")]),
+I("fx_struct","DCD, ratio forward, range forward, ABF, TRF, EMTN",
+ R`<b>DCD</b> (dual currency deposit) : dépôt à rendement boosté en vendant un call EURUSD ; si EURUSD ≥ K, le capital est converti en USD à K. Rendement plus élevé = option vendue.`,
+ [R`<b>Ratio forward</b> : achat à K, et à gearing 2 si le fixing est sous K. <b>Range forward</b> : achète à K haut (au-dessus), K bas (en dessous), rien entre. <b>ABF</b> : accumulateur avec barrière KO. <b>TRF</b> : cumule le gain jusqu'à une cible puis s'éteint, la perte est illimitée.`,
+  R`<b>EMTN à capital garanti</b> = zéro-coupon + option + marge. Plus les taux sont élevés, plus le budget d'option est grand.`,
+  R`Pièges : « coût zéro » ≠ « sans risque » (une option est vendue en face) ; DCD = vente de call, pas achat.`],
+ ()=>[pfSvg("trf"),cap("TRF : gain plafonné par la cible, perte à la baisse sans limite.")]),
+I("fx_hedge","Quel outil de couverture choisir ?",
+ R`Raisonner en trois questions : ① que dois-je faire avec A (acheter/vendre) ? ② date <b>et</b> montant certains ? ③ quelle option si incertain ?`,
+ [tbl(["Besoin","Flux certain","Flux incertain"],[["Payer des USD (vendre A=EUR)","vendre EURUSD à terme","acheter un put EURUSD"],["Recevoir des USD (acheter A)","acheter EURUSD à terme","acheter un call EURUSD"],["Moins de prime","—","spread (gain plafonné)"],["Devise non convertible","NDF","option NDF"],["Décaler / financer","swap de change","—"]]),
+  R`Projet non signé ⇒ forward = piège (engagement ferme même sans projet) ; on préfère une option.`]),
+I("fx_mtm","MtM d'un forward, risque de contrepartie et taux directeurs",
+ R`MtM d'un forward long A acheté à K : $N_A\,(F_{marché}-K)$ ; short A vendu à K : $N_A\,(K-F_{marché})$. <b>MtM > 0</b> : ma contrepartie me doit de l'argent, donc <b>c'est moi</b> qui porte le risque de contrepartie (si elle fait défaut, je perds mon gain). MtM < 0 : c'est <b>elle</b> qui a le risque sur moi.`,
+ [R`Le risque porte toujours sur le côté qui a un gain latent. En cas de défaut de la contrepartie avec MtM > 0, je perds le gain et je refais ma couverture au marché.`,
+  R`Taux directeur : une hausse <b>surprise</b> du taux de la devise la renforce (spot ↑) ; la paire EURUSD baisse si la Fed surprend à la hausse.`,
+  R`Rappel : $r_A↑$ ⇒ points ↓ ; $r_B↑$ ⇒ points ↑.`])
+];
+</script><script>/* Questions Fixed Income : k c=intuition, x=calcul rapide, g=piège de salle */
+const FIQ=[
+Z("fi_prix","c","Une obligation à taux fixe cote sur le marché. Les rendements exigés par les investisseurs montent brusquement. Que devient le prix de cette obligation ?","Il baisse, car ses flux fixes sont actualisés à un taux plus élevé","Il monte, car son coupon fixe devient plus intéressant","Il reste stable tant que l'émetteur paie, car le coupon est fixé à l'émission","Il baisse seulement si l'émetteur est mal noté ; sinon aucun effet","Prix et rendement vont en sens inverse : un taux d'actualisation plus élevé réduit la valeur présente des flux."),
+Z("fi_prix","c","Une obligation de coupon annuel 6 % et de nominal 100 se négocie avec un rendement de marché de 4 %. Où se situe son prix ?","Au-dessus de 100, car son coupon dépasse le rendement","En dessous de 100, car le rendement est plus bas","Exactement à 100, puisque le coupon est fixe et le nominal de 100","Impossible à dire sans connaître la maturité et le rating de l'émetteur","Coupon > rendement ⇒ prix au-dessus du pair (premium)."),
+Z("fi_prix","x","Obligation à 1 an, nominal 100, coupon annuel 5 %, versé à l'échéance avec le nominal. Le rendement de marché est 10 %. Quel est son prix ?","≈ 95,5","≈ 105,0","≈ 100,0","≈ 90,9","Flux final 105 actualisé un an à 10 % : 105 / 1,10 ≈ 95,45."),
+Z("fi_prix","g","Deux obligations A et B ont la même duration, mais B est plus convexe. Les taux baissent de 1 %, puis remontent de 1 %. Que dire de B par rapport à A ?","B est meilleure : elle gagne davantage à la baisse et perd moins à la hausse","A est meilleure : la convexité n'apporte rien si la duration est égale","Elles sont équivalentes puisque leur duration est identique","B est meilleure seulement si les taux restent presque stables sur la période","À duration égale, la convexité est un avantage dans les deux sens (courbe prix/rendement plus courbée)."),
+Z("fi_dur","x","Un portefeuille obligataire vaut 2 000 000 € avec une sensibilité (duration modifiée) de 4. Les taux montent de 0,50 % en parallèle. Quelle est la variation approximative de sa valeur ?","≈ −40 000 €","≈ −4 000 €","≈ +40 000 €","≈ −400 000 €","ΔP/P ≈ −D × Δy = −4 × 0,5 % = −2 % ; −2 % × 2 M€ = −40 000 €."),
+Z("fi_dur","c","Quatre obligations ont le même rendement de marché. Laquelle a la duration la plus élevée ?","Un zéro-coupon à 10 ans","Une obligation à 10 ans avec coupon 6 %","Une obligation à 5 ans avec coupon 6 %","Une obligation à taux variable à 10 ans","Un zéro-coupon verse tout à la fin : sa duration de Macaulay égale sa maturité, le maximum."),
+Z("fi_dur","g","Une obligation à 7 ans a une duration de Macaulay égale à 7 ans. Que peut-on en conclure ?","C'est un zéro-coupon, sans flux intermédiaire","Elle verse un coupon annuel très élevé, proche du rendement","Sa sensibilité (duration modifiée) est elle aussi exactement égale à 7","Elle est cotée exactement au pair, à 100 % du nominal","La duration de Macaulay vaut la maturité seulement s'il n'y a qu'un flux final. La sensibilité (modifiée) vaut 7/(1+y), donc moins."),
+Z("fi_dur","x","Une position de 10 000 000 € a une duration modifiée de 5. Quel est son DV01 (perte pour +1 pb) ?","≈ 5 000 €","≈ 500 €","≈ 50 000 €","≈ 50 €","DV01 = D × P × 0,0001 = 5 × 10 000 000 × 0,0001 = 5 000 €."),
+Z("fi_dur","c","Pourquoi une obligation à taux variable (FRN) est-elle peu sensible à une hausse des taux ?","Son coupon se réajuste, donc son prix reste proche de 100","Sa maturité est toujours plus courte qu'un an, quelle que soit l'émission","Elle n'est exposée à aucun risque de crédit de l'émetteur","Son coupon est garanti fixe par la banque centrale","Le coupon suit le marché à chaque détachement : duration ≈ 0 (mais risque de crédit reste)."),
+Z("fi_yld","x","Obligation de coupon annuel 4 %, prix clean 99. Il s'est écoulé 180 jours sur 360 depuis le dernier coupon. Quel est le prix dirty ?","101","97","103","99","Couru = 4 × 180/360 = 2 ; dirty = clean + couru = 99 + 2 = 101."),
+Z("fi_yld","g","Une obligation callable se négocie au-dessus du pair. Quel rendement doit retenir un investisseur prudent ?","Le yield to worst, le plus bas des scénarios","Le yield to maturity uniquement","Le current yield uniquement","Le rendement le plus élevé parmi les scénarios","L'émetteur rappellera si c'est pour lui avantageux : on retient le scénario le moins favorable (YTW)."),
+Z("fi_yld","c","Pourquoi le prix dirty est-il toujours supérieur ou égal au prix clean ?","Il ajoute le coupon couru, qui n'est jamais négatif","Il inclut les frais de courtage et de conservation du vendeur","Il est calculé avec un rendement d'actualisation plus bas que le clean","Il intègre en plus la prime de risque de l'émetteur dans le prix","dirty = clean + couru ; le couru est nul juste après le détachement du coupon puis augmente."),
+Z("fi_risk","c","Un investisseur détient une obligation à 10 ans à coupon fixe et craint une accélération de l'inflation. Quel est son risque principal et quel outil lui correspond ?","Perte de pouvoir d'achat ; un linker indexé sur l'inflation","Risque de crédit de l'émetteur ; un CDS sur l'émetteur","Risque de change sur les coupons ; un forward de change","Risque de réinvestissement des coupons ; un zéro-coupon","Les coupons fixes perdent en pouvoir d'achat si l'inflation monte ; le linker indexe le nominal."),
+Z("fi_risk","c","Une obligation callable est rappelée par l'émetteur juste après une baisse des taux. Quel risque subit l'investisseur ?","Il doit replacer son capital à des taux plus bas","Il perd la totalité du nominal investi, sans recours possible","Il subit une perte de change sur les flux futurs de l'obligation","Il doit rembourser à l'émetteur le coupon couru reçu auparavant","C'est le risque de remboursement anticipé (et de réinvestissement) : l'émetteur rachète quand c'est avantageux pour lui."),
+Z("fi_risk","c","Sans défaut de l'émetteur, le spread de crédit d'une obligation s'élargit. Que se passe-t-il pour le détenteur ?","Le prix baisse : c'est un risque de spread","Le coupon est réduit automatiquement par l'émetteur","Le nominal est remboursé plus tôt que prévu","Rien, tant qu'il n'y a pas de défaut","Rendement = taux sans risque + spread : si le spread monte, le prix baisse même sans défaut."),
+Z("fi_courbe","x","Le taux spot 1 an est 2 % et le taux spot 2 ans est 3 % (annuels, composés). Quel est environ le taux forward 1 an dans 1 an ?","≈ 4,0 %","≈ 2,5 %","≈ 3,0 %","≈ 5,0 %","(1,03)² / 1,02 − 1 = 1,0609 / 1,02 − 1 ≈ 4,0 %."),
+Z("fi_courbe","c","La courbe des taux est fortement croissante. Comment se situent les taux forwards par rapport aux taux spots de même horizon ?","Les forwards sont au-dessus des spots","Les forwards sont en dessous des spots","Les forwards sont égaux aux spots","Cela dépend uniquement du risque de crédit","Courbe croissante ⇒ les taux forwards, qui contiennent la pente, dépassent les spots."),
+Z("fi_courbe","c","Qu'est-ce que le bootstrapping d'une courbe de taux ?","Déduire les taux zéro-coupon un à un à partir des prix d'obligations, du court au long terme","Lisser la courbe observée avec une moyenne mobile sur plusieurs jours","Convertir un taux annuel en taux mensuel équivalent, pour comparer des flux","Remplacer l'ensemble de la courbe par un taux unique, le taux moyen","On connaît les prix d'obligations : le court terme donne le premier zéro-coupon, qui sert à déduire le suivant, etc."),
+Z("fi_mvt","c","Les taux 2 ans montent de 0,50 % et les taux 10 ans de seulement 0,10 %. Comment décrire ce mouvement de courbe ?","Un bear flattener","Un bull steepener","Un bear steepener","Un bull flattener","Les taux montent (bear) et l'écart 10 ans − 2 ans diminue (flattening)."),
+Z("fi_mvt","c","La banque centrale baisse ses taux directeurs et les taux courts reculent plus que les taux longs. Quel mouvement ?","Un bull steepener","Un bear flattener","Un bull flattener","Un bear steepener","Les taux baissent (bull) et la pente augmente (steepening)."),
+Z("fi_mvt","g","Un trader est positionné pour un « flattener 5s10s ». Dans quel cas gagne-t-il ?","Quand l'écart 10 ans − 5 ans diminue","Quand l'écart 10 ans − 5 ans augmente","Quand tous les taux baissent de façon parallèle","Quand tous les taux montent de façon parallèle","Flattening = pente (10 ans − 5 ans) qui se réduit, quel que soit le niveau des taux."),
+Z("fi_mvt","c","La courbe est croissante et ne bouge pas pendant un an. Que se passe-t-il pour un titre à 5 ans qui vieillit vers 4 ans ?","Son rendement diminue et son prix augmente (roll-down)","Son rendement augmente et son prix diminue (roll-up)","Son prix et son rendement restent identiques","Son prix monte mais son rendement ne change pas","Le titre descend la courbe : rendement plus bas, donc prix plus haut ; c'est le gain de roll-down."),
+Z("fi_irs","c","Une entreprise a un prêt à taux variable (Euribor + 1 %) et craint une hausse des taux. Quel swap de taux doit-elle conclure ?","Payeur de fixe : elle paie un taux fixe et reçoit l'Euribor","Receveur de fixe : elle reçoit un taux fixe et paie l'Euribor","Un swap de devises contre l'USD","Un FRA vendeur sur 3 mois","L'Euribor reçu compense l'intérêt variable du prêt ; il ne reste que le fixe à payer."),
+Z("fi_irs","g","Un investisseur est receveur de taux fixe sur un swap de 10 M€. Les taux montent fortement. Que se passe-t-il pour la valeur de son swap ?","Elle baisse : il reçoit un fixe devenu moins intéressant","Elle monte : il reçoit un variable plus élevé","Elle reste nulle, car un swap sans échange de nominal n'a pas de valeur","Elle dépend uniquement du nominal notionnel du swap","Receveur de fixe = long duration : perd quand les taux montent. Le payeur gagne."),
+Z("fi_irs","c","Au moment de la signature, un swap de taux est conclu au « taux swap par ». Quelle est alors sa valeur ?","Nulle pour les deux parties","Positive pour le payeur de fixe","Positive pour le receveur de fixe","Égale au nominal","Le taux par est défini pour que la valeur initiale soit nulle."),
+Z("fi_fut","x","Un future Euribor 3 mois passe de 97,50 à 97,30. Un contrat vaut 25 € par point de base. Que gagne ou perd l'acheteur d'un contrat ?","Perte de 500 €","Gain de 500 €","Perte de 50 €","Gain de 5 000 €","La baisse de prix de 0,20 = 20 pb ; 20 × 25 € = 500 € perdus (le taux monte de 2,50 % à 2,70 %)."),
+Z("fi_fut","x","Un future Euribor 3 mois cote 98,25. Quel est le taux implicite ?","1,75 %","98,25 %","2,25 %","0,25 %","Taux implicite = 100 − prix = 1,75 %."),
+Z("fi_fut","x","Un portefeuille a un DV01 de 10 000 € par pb. Un contrat future vaut 25 € par pb. Pour se couvrir contre une hausse des taux, que faire ?","Vendre 400 contrats","Acheter 400 contrats","Vendre 40 contrats","Vendre 4 000 contrats","10 000 / 25 = 400 contrats ; on vend le future (gagne quand les taux montent)."),
+Z("fi_fra","c","Un FRA 3×6 mois concerne quelle période ?","Une période de 3 mois qui démarre dans 3 mois","Une période de 6 mois qui démarre dans 3 mois","Une période de 3 mois qui démarre dans 6 mois","Une période de 9 mois à partir d'aujourd'hui","3×6 : début dans 3 mois, fin dans 6 mois, soit 3 mois de durée."),
+Z("fi_fra","g","À quel moment est réglé un FRA, et sur quelle base ?","Au début de la période, sur l'écart de taux actualisé","À la fin de la période, sur l'écart de taux sans actualisation","À la signature, sur le taux spot","Chaque jour, selon l'évolution du taux","Le règlement se fait en début de période : on actualise la différence au taux constaté."),
+Z("fi_rfr","c","Pourquoi les marchés ont-ils remplacé le Libor par des taux comme le SOFR ou l'€STR ?","Ils reposent sur des transactions réelles et sont sans risque de crédit bancaire","Ils sont fixés chaque mois par un comité de banques contributrices","Ils sont toujours plus élevés que le Libor, pour compenser le risque","Ils ne dépendent d'aucune banque centrale ni d'aucun marché monétaire","Le Libor était déclaratif (manipulation) ; les RFR sont basés sur des transactions réelles au jour le jour."),
+Z("fi_asw","c","Un investisseur détient une obligation à taux fixe et veut ne garder que son exposition au crédit, sans risque de taux. Quel montage utilise-t-il ?","Un asset swap : il paie le fixe et reçoit l'Euribor + spread","Un CDS acheteur de protection sur l'émetteur de l'obligation","Un repo : il emprunte du cash avec le titre en garantie","Un forward de change sur la devise de l'obligation","L'asset swap transforme le bond en taux variable ; le spread reçu mesure la prime de crédit."),
+Z("fi_asw","x","Le taux swap 10 ans est 3,20 % et le rendement du souverain 10 ans est 2,90 %. Quel est le swap spread ?","+30 pb","−30 pb","+6,10 %","0 pb","Swap spread = taux swap − taux souverain = 3,20 − 2,90 = 0,30 % = 30 pb."),
+Z("fi_asw","g","Quel spread corrige le Z-spread de la valeur de l'option intégrée (par exemple un call) ?","L'OAS","Le G-spread","Le swap spread","Le I-spread","OAS = option-adjusted spread : Z-spread après retrait de la valeur de l'option."),
+Z("fi_cds","c","Dans un CDS, qui paie la prime périodique (le spread) ?","L'acheteur de protection","Le vendeur de protection","L'entité de référence","La chambre de compensation","L'acheteur paie la prime en échange d'une indemnisation en cas de défaut."),
+Z("fi_cds","x","Un CDS cote 150 pb et le taux de recouvrement est de 40 %. Quelle est la probabilité de défaut annuelle approximative ?","≈ 2,5 %","≈ 1,5 %","≈ 0,9 %","≈ 3,75 %","p ≈ S / (1 − R) = 1,5 % / 0,6 = 2,5 %."),
+Z("fi_cds","x","Nominal de 10 M€ protégé par un CDS, recouvrement de 40 % après un défaut. Quel montant paie le vendeur de protection ?","6 M€","4 M€","10 M€","1,5 M€","Le vendeur paie (1 − R) × nominal = 0,6 × 10 = 6 M€."),
+Z("fi_cds","c","Le spread CDS d'un émetteur s'élargit nettement. Qui est gagnant ?","L'acheteur de protection","Le vendeur de protection","Le détenteur d'un zéro-coupon sans risque","Aucun des deux","Le spread plus élevé revalorise la protection achetée avant : l'acheteur est short crédit."),
+Z("fi_pd","x","Un prêt a une probabilité de défaut de 3 %, une perte en cas de défaut de 50 % et une exposition de 20 M€. Quelle est la perte attendue ?","0,3 M€","0,03 M€","3 M€","10 M€","EL = PD × LGD × EAD = 0,03 × 0,5 × 20 = 0,3 M€."),
+Z("fi_pd","c","Une banque achète une protection CDS auprès d'une contrepartie très exposée à l'émetteur protégé. De quel risque parle-t-on ?","Du wrong-way risk","Du risque de change","Du risque de remboursement anticipé","Du risque d'inflation","L'exposition augmente quand la qualité de la contrepartie se dégrade : wrong-way risk."),
+Z("fi_pd","g","Quel est le dernier rating considéré comme investment grade chez S&P ?","BBB−","BB+","A−","BBB+","BBB− est le plancher investment grade ; BB+ est déjà high yield."),
+Z("fi_repo","c","Un trader vend un titre en repo. Que fait-il concrètement ?","Il emprunte du cash en donnant le titre en garantie et le rachète plus cher à terme","Il prête du cash à une contrepartie et reçoit un titre en garantie","Il vend définitivement le titre et ne le rachète jamais","Il couvre le risque de crédit du titre avec un CDS","Repo = vente avec engagement de rachat ; la différence de prix est l'intérêt."),
+Z("fi_repo","x","Un titre de 100 M€ est donné en repo avec un haircut de 2 %. Quel montant de cash est prêté ?","98 M€","102 M€","100 M€","2 M€","Cash = 100 × (1 − 2 %) = 98 M€ : le haircut protège le prêteur."),
+Z("fi_repo","g","Quelle position correspond à celle du prêteur de cash qui reçoit un titre en garantie ?","Reverse repo","Repo","Asset swap","Total return swap","L'opération est un repo pour l'emprunteur de cash et un reverse repo pour le prêteur."),
+Z("fi_link","x","Le taux nominal à 10 ans est 3,0 % et le taux réel (linker) à 10 ans est 0,8 %. Quel est le breakeven d'inflation approximatif ?","≈ 2,2 %","≈ 3,8 %","≈ 0,8 %","≈ 2,4 %","Breakeven ≈ nominal − réel = 3,0 − 0,8 = 2,2 %."),
+Z("fi_link","c","L'inflation réalisée dépasse le breakeven. Qui est gagnant entre un linker et une obligation nominale de même maturité ?","Le linker","L'obligation nominale","Les deux sont équivalents","Cela dépend uniquement de la liquidité","Le breakeven est l'inflation qui rend les deux équivalents ; au-dessus, le linker fait mieux."),
+Z("fi_link","g","À quel type de taux un linker est-il principalement sensible ?","Les taux réels","Les taux nominaux uniquement","Les taux de change","Le taux de défaut de l'émetteur","Les flux sont indexés sur l'inflation : le prix dépend du taux réel d'actualisation."),
+Z("fi_bc","c","Dans le corridor de taux de la BCE, quel taux joue le rôle de plancher ?","La facilité de dépôt","Le taux des opérations principales (MRO)","La facilité de prêt marginal","Le taux d'inflation cible","La facilité de dépôt est le bas du corridor, la facilité de prêt marginal le haut."),
+Z("fi_bc","c","Une banque centrale lance un programme de QE. Quel est l'effet attendu sur les rendements obligataires ?","Ils baissent, car la demande d'obligations augmente","Ils montent, car l'offre de monnaie diminue","Ils restent stables dans tous les cas","Ils montent seulement pour les obligations courtes","La banque centrale achète des titres : prix ↑, rendements ↓."),
+Z("fi_bc","g","Le marché attend une hausse de 25 pb de la banque centrale. Elle annonce exactement +25 pb. Quelle réaction attendre sur la courbe courte ?","Faible : l'annonce était déjà dans les prix","Forte hausse des taux courts, car la banque centrale a bougé","Forte baisse des taux courts, car la banque centrale a bougé","Une inversion immédiate et durable de toute la courbe","Seule la surprise bouge les prix : une décision attendue est déjà incorporée."),
+Z("fi_bc","c","Qu'est-ce que le QT (quantitative tightening) ?","La réduction du bilan : la banque centrale cesse de réinvestir ou vend ses titres","L'achat massif d'obligations par la banque centrale sur le marché","Une baisse du taux directeur de 50 pb décidée en urgence","Un prêt à long terme et à taux bas accordé aux banques","C'est l'inverse du QE : moins de demande, donc pression à la hausse sur les rendements."),
+Z("fi_rfr","c","Quel est le taux sans risque de référence de l'USD ?","SOFR","€STR","SONIA","SARON","SOFR (USD), €STR (EUR), SONIA (GBP), SARON (CHF), TONAR (JPY)."),
+Z("fi_mkt","c","Laquelle de ces obligations souveraines verse un coupon semestriel ?","Le BTP italien","L'OAT française","Le Bund allemand","L'OLO belge","OAT, Bund, OLO : annuel. BTP, Gilt, Treasury : semestriel."),
+Z("fi_mkt","x","Un Treasury américain est coté 99-16 (en 32èmes). Quel est son prix en décimal ?","99,50","99,16","99,32","99,05","16/32 = 0,50 donc 99,50."),
+Z("fi_mkt","g","Que provoque un « tap » de l'Agence France Trésor sur une OAT existante ?","L'encours de la ligne augmente, avec le même ISIN et le même coupon","Un nouvel ISIN, avec un coupon et une échéance différents","Un remboursement anticipé et partiel de la ligne par l'État","Une baisse de la liquidité de la ligne, car l'offre augmente","Le tap réémet la même ligne : encours et liquidité augmentent."),
+Z("fi_struct","c","Un FRN (obligation à taux variable) vient de détacher son coupon. Où se situe approximativement son prix ?","Autour de 100","Autour de la duration × 100","Nettement au-dessus de 100","Nettement en dessous de 100","Le coupon se réajuste : le prix revient autour de 100 à chaque détachement."),
+Z("fi_struct","c","Qu'est-ce qui distingue un covered bond d'une obligation senior classique ?","Il est garanti par un panier d'actifs avec recours sur l'émetteur","Il n'a aucun recours sur l'émetteur, seulement sur le panier","Il est toujours à taux variable, indexé sur l'Euribor","Il n'est émis que par des États souverains de la zone euro","Le covered bond bénéficie d'un panier de prêts garantissant le remboursement, plus un recours sur la banque."),
+Z("fi_struct","g","Entre une dette senior et une dette subordonnée du même émetteur, laquelle rapporte en général le plus ?","La subordonnée, car elle est remboursée après","La senior, car elle est remboursée en premier","Les deux rapportent exactement pareil","Cela dépend uniquement de la maturité","Plus de risque dans l'ordre de remboursement ⇒ spread plus élevé.")
+];
+</script><script>/* Questions FX Markets */
+const FXQ=[
+Z("fx_cote","c","EURUSD est coté 1,0850 / 1,0855. Je veux vendre des EUR à la banque. À quel cours la transaction se fait-elle ?","1,0850","1,0855","1,0852","1,0845","Le bid (à gauche) est le cours auquel la banque achète A : je vends A au bid."),
+Z("fx_cote","c","Entre l'euro et la livre sterling, quelle cotation suit la convention de marché ?","EURGBP : l'EUR est en premier","GBPEUR : la GBP est en premier","Les deux sont cotées indifféremment","Cela dépend de la banque qui cote","L'ordre de priorité des devises place l'EUR en tête, devant la GBP."),
+Z("fx_cote","x","Un trade spot EURUSD est conclu un lundi sans jour férié. Quelle est la date de valeur standard ?","Le mercredi (T+2 jours ouvrés)","Le mardi suivant, soit à T+1 jour ouvré","Le vendredi de la même semaine (T+4)","Le lundi même, jour du trade (T+0)","Le spot se dénoue à T+2 jours ouvrés, sauf quelques paires comme USDCAD (T+1)."),
+Z("fx_pnl","x","J'achète 10 M EUR à 1,1061 puis je les revends à 1,1065. Quel est mon P&L ?","+4 000 USD","+4 000 EUR","+40 000 USD","+400 USD","10 M × (1,1065 − 1,1061) = 10 M × 0,0004 = 4 000 USD (le P&L est en devise B)."),
+Z("fx_pnl","x","Je vends 5 M GBP à 1,2500 USD et je les rachète à 1,2400. Quel est mon P&L ?","+50 000 USD","−50 000 USD","+500 000 USD","+5 000 USD","5 M × (1,2500 − 1,2400) = 50 000 USD de gain, car j'ai vendu haut et racheté bas."),
+Z("fx_pnl","g","Je suis long EUR contre USD et je veux clôturer ma position au spot. À quel côté de la cotation clôturé-je ?","Au bid, côté de la vente de A","À l'ask, côté de l'achat de A","Au cours moyen entre bid et ask","À l'ouverture du marché asiatique","Une position longue en A se ferme en vendant A, donc au bid."),
+Z("fx_cross","x","EURUSD = 1,10 et USDJPY = 150. Quel est le cours de l'EURJPY ?","165","136,4","151,1","0,0073","EURJPY = EURUSD × USDJPY = 1,10 × 150 = 165."),
+Z("fx_cross","x","USDMXN = 18,0 et USDCAD = 1,5. Quel est le cours de CADMXN (MXN pour 1 CAD) ?","12,0","27,0","16,5","0,083","CADMXN = USDMXN / USDCAD = 18 / 1,5 = 12."),
+Z("fx_cross","g","Comment se compare le spread bid/ask d'un cross calculé à ceux des deux paires contre USD ?","Il est plus large, car on combine les côtés défavorables","Il est plus étroit, car les spreads des deux paires se compensent","Il est identique à celui de la paire la plus liquide des deux","Il est nul, car l'arbitrage élimine tout écart de cotation","On croise bid et ask dans le sens défavorable : les spreads s'additionnent à peu près."),
+Z("fx_mkt","c","Quelle devise intervient dans environ 88 % des transactions de change (BIS 2022) ?","L'USD","L'EUR","Le JPY","La GBP","Une transaction a deux devises (200 % au total) ; l'USD est présent dans 88 %."),
+Z("fx_mkt","g","Quelle est la principale place de négociation du marché des changes ?","Londres, devant New York","New York, devant Londres","Tokyo, devant Londres","Singapour, devant New York","Londres représente environ 38 % du volume, New York 19 %."),
+Z("fx_fwd","x","EURUSD spot = 1,1000. Taux à 1 an : USD 4 %, EUR 2 % (base 360, t = 1). Quel est le forward 1 an ?","≈ 1,1216","≈ 1,0788","≈ 1,1000","≈ 1,1440","F = S × (1 + rB·t)/(1 + rA·t) = 1,10 × 1,04 / 1,02 ≈ 1,1216."),
+Z("fx_fwd","c","Pour la paire EURUSD, le taux USD est plus élevé que le taux EUR. Comment se situe le forward par rapport au spot ?","Au-dessus du spot (points positifs)","En dessous du spot (points négatifs)","Égal au spot","Cela dépend de la volatilité","rB (USD) > rA (EUR) ⇒ F > S : contango."),
+Z("fx_fwd","g","Dans USDJPY, le taux USD est plus élevé que le taux JPY. Que dire du forward par rapport au spot ?","Il est en dessous du spot (backwardation)","Il est au-dessus du spot (contango)","Il est égal au spot","On ne peut pas conclure sans la volatilité","Ici l'USD est A (asset) : rA > rB ⇒ F < S. La devise au taux plus élevé vaut moins à terme."),
+Z("fx_fwd","g","En contango (EURUSD), j'achète des EUR à terme. Que se passe-t-il pour les points de forward ?","Je les paie","Je les encaisse","Ils sont nuls","Cela dépend de la direction du spot","Acheter A à terme en contango paie les points ; vendre A à terme les encaisse."),
+Z("fx_arb","g","Le forward 1 an théorique EURUSD (bid/ask) est 1,1194 / 1,1239. Une banque cote 1,1150 / 1,1180. Que faire ?","Acheter à la banque à 1,1180 et vendre le synthétique à 1,1194","Vendre à la banque à 1,1150 et acheter le synthétique à 1,1239","Rien : le cours de la banque est dans la fourchette","Acheter à la banque à 1,1150 sans aucune couverture","L'ask de la banque (1,1180) est sous le bid théorique (1,1194) : forward « bradé », on achète là et on revend le synthétique."),
+Z("fx_arb","c","Comment répliquer (synthétiquement) une vente à terme de A ?","Emprunter A, le vendre au spot, prêter B","Emprunter B, acheter A au spot, prêter A","Vendre A au spot et attendre l'échéance","Acheter une option sur A","Vendre A à terme = livrer A plus tard contre B : on emprunte A, on le vend et on place B."),
+Z("fx_arb","g","Le forward coté par la banque est à l'intérieur de la fourchette du forward théorique. Que faire ?","Rien : il n'y a pas d'arbitrage","Acheter le forward et vendre le synthétique","Vendre le forward et acheter le synthétique","Attendre la baisse des taux","Sans écart hors fourchette, les coûts de réplication annulent le gain."),
+Z("fx_swap","c","Dans un swap de change LHS, que fait-on aux deux dates ?","On achète A au near et on le vend au far","On vend A au near et on le rachète au far","On achète A aux deux dates","On vend A aux deux dates","LHS : j'achète A puis je vends A ⇒ j'emprunte A, je prête B."),
+Z("fx_swap","c","Une entreprise doit emprunter la devise B quelques mois sans risque de change. Quel côté du swap choisit-elle ?","RHS : vend A au near, rachète A au far","LHS : achète A au near, vend A au far","Un forward sec","Une option call sur A","RHS = je prête A et j'emprunte B."),
+Z("fx_swap","x","Le spot GBPDKK est 9,0150 et les points du swap sont de −180 pips (= −0,0180). Quel est le cours du far leg ?","≈ 8,9970","≈ 9,0330","≈ 8,8350","9,0150","Far = spot + points = 9,0150 − 0,0180 = 8,9970 ; le near reste au spot."),
+Z("fx_swap","g","Les points de swap sont négatifs. Qui paie, du LHS ou du RHS ?","Le LHS paie, le RHS reçoit","Le RHS paie, le LHS reçoit","Personne ne paie","Les deux paient","Points négatifs : le LHS (qui emprunte A) paie ; points positifs : c'est le RHS qui paie."),
+Z("fx_ndf","c","Pourquoi utilise-t-on un NDF plutôt qu'un forward classique sur le BRL ?","La devise est non convertible, donc on règle en USD sans livraison","Le NDF est toujours moins cher qu'un forward livrable","Le NDF supprime tout risque de change sur la devise locale","Le BRL n'a pas de taux d'intérêt sur le marché","Contrôle des capitaux : pas de livraison du nominal, un seul flux réglé en devise libre."),
+Z("fx_ndf","x","J'achète 10 M USD à 389 NGN (NDF). Le fixing est 379. Quel est environ le règlement en USD ?","≈ −264 000 USD","≈ −257 000 USD","≈ +264 000 USD","≈ −10 000 000 USD","Perte de 10 NGN par USD : 10 M × (379 − 389) = −100 M NGN ; en USD au fixing : −100 M / 379 ≈ −264 000."),
+Z("fx_ndf","g","Quel cours sert au calcul du règlement d'un NDF ?","Le fixing, fixé 2 jours ouvrés avant l'échéance","Le spot du jour de la signature du contrat","La moyenne des forwards cotés par les banques","Le cours le plus favorable à la banque entre bid et ask","Le spot du jour n'intervient pas : seul le fixing de référence compte."),
+Z("fx_opt","c","Je suis acheteur d'un call EURUSD de strike 1,10. Que m'a-t-on vendu ?","Le droit d'acheter des EUR à 1,10 (vendre des USD)","Le droit de vendre des EUR à 1,10","L'obligation d'acheter des EUR à 1,10","Le droit d'acheter des USD à 1,10 contre des EUR","C'est un droit, pas une obligation : call sur A = droit d'acheter A."),
+Z("fx_opt","x","Call EURUSD de strike 1,10, prime 0,015 USD par EUR. À quel spot final le break-even est-il atteint ?","1,115","1,085","1,10","1,130","Break-even d'un call = strike + prime = 1,10 + 0,015 = 1,115."),
+Z("fx_opt","x","Spot 1,10, call de strike 1,08, prime de 2,10 % (en % de A). Quelle est la valeur temps ?","0,28 %","2,10 %","1,82 %","0,02 %","Intrinsèque = (1,10 − 1,08)/1,10 ≈ 1,82 % ; temps = 2,10 − 1,82 = 0,28 %."),
+Z("fx_opt","g","Une entreprise européenne devra peut-être payer des USD dans 3 mois, mais l'appel d'offres n'est pas encore gagné. Quel outil convient le mieux ?","Acheter un put EURUSD","Vendre EURUSD à terme","Acheter EURUSD à terme","Vendre un call EURUSD","Date et montant incertains : option plutôt que forward (engagement ferme). Payer des USD = vendre EUR = put EURUSD."),
+Z("fx_opt","g","Quel est le gain maximal du vendeur d'un call ?","La prime encaissée","Illimité","Le strike","La valeur intrinsèque","Le vendeur encaisse la prime et porte un risque potentiellement énorme."),
+Z("fx_delta","x","Une option de delta 25 % sur 10 M EUR. À quelle position équivaut-elle approximativement ?","Longue de 2,5 M EUR","Longue de 25 M EUR","Courte de 2,5 M EUR","Longue de 0,25 M EUR","Delta 25 % × 10 M = 2,5 M EUR."),
+Z("fx_delta","g","Que peut-on dire du delta d'un call spread acheté par rapport au delta du call long seul ?","Il est inférieur, car on déduit le delta du call vendu","Il est supérieur, car le spread couvre davantage de scénarios gagnants","Il est identique à celui du call acheté seul, à K₁","Il est toujours nul, car les deux deltas se compensent","Δ(spread) = Δ(K₁) − Δ(K₂) < Δ(K₁)."),
+Z("fx_delta","c","Un acheteur d'option vanille est exposé à quels signes de vega et de theta ?","Vega positif et theta négatif","Vega négatif et theta positif","Vega et theta positifs","Vega et theta négatifs","Il gagne si la vol monte (vega +) et perd de la valeur avec le temps (theta −)."),
+Z("fx_vol","c","Sur EURUSD, le risk reversal 25Δ est négatif. Que cela indique-t-il ?","Les puts OTM sur EUR sont plus chers que les calls OTM","Les calls OTM sur EUR sont plus chers que les puts OTM","La vol implicite est inférieure à la vol historique","Le smile est plat","RR = σcall − σput < 0 : le marché paie plus cher la protection contre une baisse de l'EUR."),
+Z("fx_vol","x","ATM = 6 %, RR = −1 %, BF = 2 %, avec RR = σcall − σput et BF = σput + σcall − 2σATM. Quelle est la vol du put 25Δ ?","7,5 %","6,5 %","5,5 %","8,0 %","σput = ATM + (BF − RR)/2 = 6 + (2 + 1)/2 = 7,5 % ; σcall = 6,5 %."),
+Z("fx_vol","c","Les options très OTM des deux côtés ont une vol implicite supérieure à l'ATM. Quel indicateur est positif ?","Le butterfly","Le risk reversal","Le theta","Le rho","Butterfly > 0 : ailes plus chères que le centre, soit un smile marqué."),
+Z("fx_vol","g","Dans le modèle de Black-Scholes appliqué au FX, quelle donnée est « maison » et varie d'une banque à l'autre ?","La volatilité","Le spot","Le taux de la devise A","Le strike","Spot, strike, taux et temps sont observés ; la volatilité implicite est la vue de la banque."),
+Z("fx_exo","c","Un call à barrière désactivante touche sa barrière avant l'échéance. Quelle est sa valeur ensuite ?","Zéro, définitivement","Celle du call vanille équivalent","La valeur intrinsèque calculée au dernier spot","Elle devient négative","Knock-out = l'option meurt dès que la barrière est touchée."),
+Z("fx_exo","g","Pourquoi une option asiatique est-elle moins chère qu'une vanille de même strike ?","La moyenne du spot réduit la volatilité effective","Elle est toujours hors de la monnaie","Elle n'a pas de strike","Elle ne peut être exercée qu'à l'échéance finale","Le payoff porte sur la moyenne du spot, moins volatile que le spot final."),
+Z("fx_exo","c","Que paie une option digitale (binaire) call si le spot final est au-dessus du strike ?","Un montant fixe convenu à l'avance","La différence spot − strike","La moitié de la prime","Le notionnel multiplié par le delta","La digitale paie tout ou rien, un montant fixe."),
+Z("fx_struct","g","Un client place un dépôt EUR avec devise alternative USD et touche un rendement supérieur au dépôt classique. Qu'a-t-il fait sur le marché d'options ?","Vendu un call EURUSD","Acheté un call EURUSD","Acheté un put EURUSD","Rien, c'est un simple dépôt","Le rendement boosté vient de la prime d'une option vendue : un call EURUSD au strike K."),
+Z("fx_struct","c","Quel est le risque principal d'un TRF acheté par un importateur à coût zéro ?","Une perte non plafonnée si le marché va contre lui","Une perte limitée à la prime payée au départ","Aucun risque, car le coût d'entrée est nul","Le risque de défaut de la banque émettrice uniquement","Le gain est plafonné par la cible, la perte à la baisse ne l'est pas."),
+Z("fx_struct","c","Un ratio forward de gearing 2 à K = 1,2850 est acheté par un client d'EUR. Que se passe-t-il si le fixing tombe très sous 1,2850 ?","Il achète le double du nominal à K, au-dessus du marché","Il n'achète rien du tout, la structure s'éteint","Il achète le nominal au spot, sans levier ni gearing","Il achète seulement la moitié du nominal, à K","Le gearing multiplie le nominal acheté à K quand le fixing est sous K : le risque est la baisse."),
+Z("fx_struct","g","De quoi est composé un EMTN à capital garanti ?","Un zéro-coupon, une option et une marge","Un forward de change et un swap de taux","Une action, une option et un CDS","Un simple dépôt à terme, sans aucune option","Actif = zéro-coupon + option + marge ; plus les taux sont hauts, plus le budget d'option est grand."),
+Z("fx_struct","g","Une banque propose une structure « à coût zéro ». Que cela signifie-t-il ?","Aucune prime n'est payée, mais une option est vendue en contrepartie","Aucun risque n'est pris par le client sur la structure","Le client ne paie aucun spread ni aucun frais","La structure est garantie par un État souverain","Coût zéro ≠ sans risque : la prime reçue d'une option vendue finance celle achetée."),
+Z("fx_hedge","c","Un exportateur européen va recevoir 5 M USD à une date certaine dans 6 mois. Quel outil de couverture simple ?","Vendre USD / acheter EUR à terme","Acheter un put EURUSD uniquement","Vendre un call EURUSD pour encaisser la prime","Ne rien faire","Flux certain : forward. Recevoir des USD = vendre USD = acheter EURUSD à terme."),
+Z("fx_hedge","g","Une société devra acheter du PLN (devise B) si un projet non signé aboutit. Pourquoi le forward est-il un piège ?","C'est un engagement ferme, même si le projet n'aboutit pas","Il est trop cher à cause de la prime à payer","Il n'existe pas de marché à terme pour le PLN","Il ne couvre que les risques de taux d'intérêt","Un forward oblige à exécuter ; avec un flux incertain, on préfère une option."),
+Z("fx_mtm","x","J'ai vendu 10 M EUR à terme à 1,10 USD. Le forward de marché de même échéance est maintenant 1,15. Quel est mon MtM ?","−500 000 USD","+500 000 USD","−50 000 USD","+5 000 000 USD","Short A : N × (K − F) = 10 M × (1,10 − 1,15) = −500 000 USD."),
+Z("fx_mtm","g","Mon forward a un MtM négatif de 500 000 USD. Qui porte le risque de contrepartie ?","Ma contrepartie, qui a un gain latent sur moi","Moi, car je perds de l'argent","Les deux parties à égalité","Personne, le forward est collatéralisé par nature","Le risque pèse sur celui qui a un gain latent ; ici, c'est ma contrepartie."),
+Z("fx_mtm","c","La Fed relève ses taux plus que prévu (surprise haussière). Que fait EURUSD ?","Il baisse, car l'USD se renforce","Il monte, car l'USD s'affaiblit","Il ne bouge pas","Il monte seulement si l'euro est en contango","Une surprise de taux plus haut attire les capitaux vers l'USD, donc EURUSD baisse.")
+];
+</script><script>/* Entraînement visuel : payoffs, courbes, flux */
+const SN={longcall:"Call acheté",longput:"Put acheté",shortcall:"Call vendu",shortput:"Put vendu",forward:"Forward acheté",callspread:"Call spread acheté",putspread:"Put spread acheté",straddle:"Straddle acheté",strangle:"Strangle acheté",butterfly:"Butterfly acheté",rr:"Risk reversal (long call, short put)",collar:"Collar (actif + put acheté + call vendu)",coveredcall:"Covered call (actif + call vendu)",koup:"Call KO (barrière haute)",digital:"Digitale call",rc:"Reverse convertible",dcd:"DCD (call vendu)",ratiofwd:"Ratio forward (gearing 2)",rangefwd:"Range forward (zone neutre)",trf:"TRF (target redemption forward)",abf:"ABF (accumulateur à barrière)"};
+const PD={longcall:"Gain illimité à la hausse, perte limitée à la prime.",longput:"Gain quand le sous-jacent baisse, perte limitée à la prime.",shortcall:"Encaisse la prime, perte illimitée à la hausse.",shortput:"Encaisse la prime, perte importante si le sous-jacent s'effondre.",forward:"Payoff linéaire : gain à la hausse, perte à la baisse, sans prime.",callspread:"Achat d'un call K₁ et vente d'un call K₂ > K₁ : gain plafonné, moins cher qu'un call.",putspread:"Achat d'un put K₂ et vente d'un put K₁ < K₂ : gain plafonné à la baisse.",straddle:"Call + put de même strike : gagne si le marché bouge fort dans un sens ou l'autre (long vol).",strangle:"Put OTM + call OTM : comme un straddle, moins cher, mais il faut un plus grand mouvement.",butterfly:"Gain maximal si le spot finit au centre ; perte limitée ailleurs (short vol).",rr:"Achat d'un call et vente d'un put : exposition haussière souvent à coût nul.",collar:"Détention de l'actif, put acheté et call vendu : perte et gain bornés.",coveredcall:"Détention de l'actif et vente d'un call : gain plafonné, perte à la baisse.",koup:"Call qui disparaît si le spot touche la barrière haute : zéro au-delà.",digital:"Paie un montant fixe si le spot dépasse le strike, sinon rien.",rc:"Coupon élevé, mais perte du capital si le sous-jacent passe sous la barrière (vente d'un put).",dcd:"Rendement boosté, mais conversion défavorable si EURUSD dépasse le strike (vente d'un call).",ratiofwd:"Achat à K ; sous K, le nominal acheté est multiplié par 2 : perte double à la baisse.",rangefwd:"Achète à K haut au-dessus, à K bas en dessous, rien entre : zone neutre.",trf:"Gain plafonné par la cible ; perte illimitée à la baisse.",abf:"Accumule à K jusqu'à la barrière KO ; double en dessous de K."};
+const PGROUP={van:["longcall","longput","shortcall","shortput","forward"],cmb:["callspread","putspread","straddle","strangle","butterfly","rr","collar","coveredcall"],bar:["koup","digital","rc"],fx:["dcd","ratiofwd","rangefwd","trf","abf"]};
+const PDIST={longcall:["longput","shortcall","forward"],longput:["longcall","shortput","forward"],shortcall:["longcall","shortput","coveredcall"],shortput:["shortcall","longput","rr"],forward:["longcall","straddle","collar"],callspread:["putspread","longcall","butterfly"],putspread:["callspread","longput","strangle"],straddle:["strangle","butterfly","rr"],strangle:["straddle","butterfly","callspread"],butterfly:["straddle","strangle","callspread"],rr:["collar","callspread","forward"],collar:["coveredcall","rr","callspread"],coveredcall:["collar","shortcall","longput"],koup:["longcall","callspread","digital"],digital:["callspread","longcall","koup"],rc:["collar","straddle","putspread"],dcd:["ratiofwd","trf","longcall"],ratiofwd:["rangefwd","forward","trf"],rangefwd:["ratiofwd","collar","forward"],trf:["forward","abf","ratiofwd"],abf:["trf","ratiofwd","koup"]};
+const grpOf=k=>Object.keys(PGROUP).find(g=>PGROUP[g].includes(k));
+const VZ_TH=[
+ {id:"z1",t:"Payoffs : retrouver un produit à partir de sa courbe",ids:["vz_pay_van","vz_pay_cmb","vz_pay_bar","vz_pay_fx"]},
+ {id:"z2",t:"Lire des courbes : taux, prix/rendement, volatilité",ids:["vz_curves","vz_py","vz_smile"]},
+ {id:"z3",t:"Schémas de flux : swaps, CDS, repo, NDF",ids:["vz_flux1","vz_flux2"]}
+];
+const gv=(g,t)=>I("vz_pay_"+g,t,"Chaque graphique montre le gain ou la perte <b>à l'échéance</b>, en fonction du spot final (la prime est ignorée).",PGROUP[g].map(k=>`<b>${SN[k]}</b> : ${PD[k]}`),()=>PGROUP[g].flatMap(k=>[pfSvg(k),cap(SN[k])]));
+const VZ_IT=[
+ gv("van","Payoffs des vanilles : call, put, forward"),
+ gv("cmb","Payoffs des combinaisons : spreads, straddle, strangle, butterfly, risk reversal, collar"),
+ gv("bar","Payoffs à barrière, digitale et reverse convertible"),
+ gv("fx","Payoffs des structurés FX : DCD, ratio, range, ABF, TRF"),
+ I("vz_curves","Mouvements de courbe de taux : lire un steepening ou un flattening",R`Pointillé = courbe avant, trait plein = après. Regarder d'abord le <b>niveau</b> (bull = taux ↓, bear = taux ↑), puis la <b>pente</b> (steepener = écart long − court ↑, flattener = ↓).`,[tbl(["Mouvement","Courts","Longs"],[["Bull steepener","↓↓","↓"],["Bear steepener","≈ ↑","↑↑"],["Bull flattener","↓","↓↓"],["Bear flattener","↑↑","↑"]])],()=>["bullst","bearst","bullfl","bearfl"].flatMap(k=>[yc(MOVES[k].b,MOVES[k].a),cap(MOVES[k].n)])),
+ I("vz_py","Courbe prix/rendement : convexité, callable, putable",R`Le prix baisse quand le rendement monte, selon une courbe <b>convexe</b>. Une <b>callable</b> voit son prix <b>plafonné</b> quand les taux baissent (l'émetteur rappelle). Une <b>putable</b> a un <b>plancher</b> (le porteur peut revendre au pair).`,[],()=>[py(y=>bondP(y),{extra:[{f:y=>100-5*(y-0.04)*100*0.9,c:2,dash:1}]}),cap("Vanille et tangente : la courbe est au-dessus (convexité positive)."),py(y=>Math.min(bondP(y),104)),cap("Callable : prix plafonné à gauche."),py(y=>Math.max(bondP(y),92)),cap("Putable : prix plancher à droite.")]),
+ I("vz_smile","Smile et skew de volatilité",R`En FX, on lit la vol implicite par strike. <b>Smile</b> : ailes plus hautes que l'ATM (BF > 0). <b>Skew</b> : pente (RR ≠ 0). Pente négative : puts OTM plus chers (RR < 0).`,[],()=>[smile(k=>6+0.012*(k-100)*(k-100)),cap("Smile symétrique : BF > 0, RR ≈ 0."),smile(k=>8-0.12*(k-100)),cap("Skew baissier : RR < 0, peu de courbure."),smile(k=>8)  ,cap("Vol plate : RR ≈ 0 et BF ≈ 0.")]),
+ I("vz_flux1","Schémas de flux : asset swap, CDS, repo",R`Pour chaque schéma : qui paie quoi, à quelle date, et dans quel sens va la flèche.`,[],()=>[DG.asw(),cap("Asset swap"),DG.cds(),cap("CDS"),DG.repo(),cap("Repo")]),
+ I("vz_flux2","Schémas de flux : IRS, swap de change, NDF, forward synthétique",R`Flèche = paiement ; il faut savoir identifier le <b>near / far</b>, le <b>fixing</b> du NDF et la réplication du forward.`,[],()=>[DG.irs(),cap("Swap de taux (IRS)"),DG.fxswap(),cap("Swap de change"),DG.ndf(),cap("NDF"),DG.synth(),cap("Forward synthétique : vente de A à terme")])
+];
+/* Questions visuelles */
+const VQ=[];
+Object.keys(PDIST).forEach(k=>{const g=grpOf(k);VQ.push(Z("vz_pay_"+g,"c",`<div class="vz">${pfSvg(k)}</div>Ce graphique montre le gain ou la perte à l'échéance, hors prime. Quel produit représente-t-il ?`,SN[k],...PDIST[k].map(d=>SN[d]),`${SN[k]} : ${PD[k]}`))});
+/* inverse : choisir le bon payoff parmi 4 mini graphiques */
+["straddle","butterfly","collar","callspread","rr","digital"].forEach(k=>{const d=PDIST[k];VQ.push(Z("vz_pay_"+grpOf(k),"c",`Lequel de ces payoffs (à l'échéance, hors prime) correspond à : <b>${SN[k]}</b> ?`,pfSvg(k,1),...d.map(x=>pfSvg(x,1)),`${SN[k]} : ${PD[k]}`))});
+/* courbes de taux */
+["bullst","bearst","bullfl","bearfl"].forEach(k=>{const N={bullst:"Bull steepener",bearst:"Bear steepener",bullfl:"Bull flattener",bearfl:"Bear flattener"};
+ VQ.push(Z("vz_curves","c",`<div class="vz">${yc(MOVES[k].b,MOVES[k].a)}</div>Pointillé : courbe des taux avant. Trait plein : après. De quel mouvement s'agit-il ?`,N[k],...Object.keys(N).filter(x=>x!==k).map(x=>N[x]),MOVES[k].n))});
+/* prix / rendement */
+VQ.push(Z("vz_py","c",`<div class="vz">${py(y=>Math.min(bondP(y),104))}</div>Voici la courbe prix/rendement d'une obligation : le prix cesse de monter quand le rendement tombe sous un certain niveau. De quelle obligation s'agit-il ?`,"Une callable (rappelable par l'émetteur)","Une putable, que le porteur peut revendre à l'émetteur","Une obligation vanille sans option intégrée, à coupon fixe","Un FRN, dont le coupon est indexé sur l'Euribor","Quand les taux baissent, l'émetteur rappelle : le prix est plafonné près du prix de rappel."));
+VQ.push(Z("vz_py","c",`<div class="vz">${py(y=>Math.max(bondP(y),92))}</div>Voici la courbe prix/rendement d'une obligation : le prix ne descend jamais sous un certain niveau quand le rendement monte. De quelle obligation s'agit-il ?`,"Une putable (revendable à l'émetteur)","Une callable, que l'émetteur peut rappeler quand il veut","Une obligation vanille sans option intégrée, à coupon fixe","Un zéro-coupon, sans aucun flux intermédiaire","Le porteur peut revendre au pair : le prix a un plancher quand les taux montent."));
+VQ.push(Z("vz_py","c",`<div class="vz">${py(y=>bondP(y),{extra:[{f:y=>100-5*(y-0.04)*100*0.9,c:2,dash:1}]})}</div>La droite en pointillé est tangente à la courbe de prix en y = 4 %. Que représente sa pente ?`,"La duration (sensibilité du prix aux taux)","La convexité, c'est-à-dire la courbure du prix","Le coupon courant divisé par le prix de marché","Le spread de crédit de l'émetteur par rapport au swap","La pente de la tangente, c'est −D × P : la duration. L'écart entre courbe et tangente est la convexité."));
+VQ.push(Z("vz_py","g",`<div class="vz">${py(y=>bondP(y),{extra:[{f:y=>100-5*(y-0.04)*100*0.9,c:2,dash:1}]})}</div>La courbe de prix est au-dessus de sa tangente de chaque côté du point de tangence. Que dire de la convexité de cette obligation vanille ?`,"Elle est positive : gain à la baisse supérieur à la perte à la hausse","Elle est négative : perte à la baisse supérieure au gain à la hausse","Elle est nulle : la tangente suffit","Elle dépend du coupon seulement","Courbe au-dessus de la tangente ⇒ convexité positive ; une callable, elle, peut devenir négativement convexe."));
+/* smile */
+VQ.push(Z("vz_smile","c",`<div class="vz">${smile(k=>6+0.012*(k-100)*(k-100))}</div>Voici la vol implicite en fonction du strike. Que dire du risk reversal (RR) et du butterfly (BF) ?`,"RR proche de 0 et BF positif","RR négatif et BF proche de 0","RR positif et BF négatif","RR et BF proches de 0","Courbe symétrique (RR ≈ 0) avec des ailes plus hautes que l'ATM (BF > 0)."));
+VQ.push(Z("vz_smile","c",`<div class="vz">${smile(k=>8-0.12*(k-100))}</div>Voici la vol implicite en fonction du strike. Que dire du risk reversal (RR) et du butterfly (BF) ?`,"RR négatif et BF proche de 0","RR proche de 0 et BF positif","RR positif et BF proche de 0","RR et BF proches de 0","Pente descendante : les puts OTM (strikes bas) sont plus chers que les calls OTM : RR < 0."));
+VQ.push(Z("vz_smile","c",`<div class="vz">${smile(k=>6+0.1*(k-100))}</div>Voici la vol implicite en fonction du strike. Que dire du risk reversal (RR) ?`,"Il est positif : les calls OTM sont plus chers que les puts OTM","Il est négatif : les puts OTM sont plus chers que les calls OTM","Il est nul : les calls et les puts OTM ont la même vol","On ne peut pas le lire sur ce seul graphique sans le butterfly","Pente montante : les strikes hauts ont une vol plus haute, donc RR = σcall − σput > 0."));
+VQ.push(Z("vz_smile","c",`<div class="vz">${smile(k=>7)}</div>La vol implicite est identique pour tous les strikes. Que dire du smile et du skew ?`,"Il n'y a ni skew ni smile : RR ≈ 0 et BF ≈ 0","Il y a un fort skew, avec des puts OTM nettement plus chers","Il y a un smile marqué, avec des ailes plus hautes que l'ATM","La vol ATM est nulle, donc les options ne valent rien","Une droite horizontale correspond à l'hypothèse de Black-Scholes : ni pente (RR), ni courbure (BF)."));
+/* flux */
+VQ.push(Z("vz_flux1","c",`<div class="vz">${DG.asw()}</div>Dans ce schéma, que reçoit l'investisseur de la banque en échange du coupon fixe qu'il lui paie ?`,"Euribor + spread","Un coupon fixe plus élevé","Le nominal de l'obligation","Une indemnité en cas de défaut","L'asset swap transforme un bond à taux fixe en taux variable : Euribor + spread."));
+VQ.push(Z("vz_flux1","c",`<div class="vz">${DG.cds()}</div>Dans ce schéma, que paie le vendeur de protection si l'entité de référence fait défaut ?`,"(1 − recouvrement) × nominal","Le nominal intégral dans tous les cas","La prime de l'année précédente","Rien : il l'a déjà encaissée","En cas de défaut, le vendeur compense la perte : (1 − R) × nominal."));
+VQ.push(Z("vz_flux1","c",`<div class="vz">${DG.repo()}</div>Dans ce schéma, que se passe-t-il à l'échéance du repo ?`,"L'emprunteur rend le cash plus l'intérêt et récupère son titre","Le prêteur garde le titre définitivement et ne rend rien","Les deux parties échangent des devises au cours du jour","Le titre est converti en cash, sans aucun intérêt à payer","Repo = rachat du titre au prix du cash majoré de l'intérêt (repo rate)."));
+VQ.push(Z("vz_flux2","c",`<div class="vz">${DG.irs()}</div>Qui reçoit le taux fixe dans ce schéma ?`,"La banque, receveur de fixe","Le client, payeur de fixe","Les deux parties","Aucune : seul le nominal est échangé","Le client paie le fixe et reçoit l'Euribor ; la banque fait l'inverse."));
+VQ.push(Z("vz_flux2","c",`<div class="vz">${DG.fxswap()}</div>Dans ce swap de change LHS, que fait-on à la date far ?`,"On vend A et on reçoit B","On achète A et on paie B","On ne fait rien : seul le near compte","On reçoit A et B","LHS : achat de A au near, revente de A au far."));
+VQ.push(Z("vz_flux2","c",`<div class="vz">${DG.ndf()}</div>Dans ce NDF, quel flux est échangé à l'échéance ?`,"Un seul flux net, réglé en devise libre (USD)","La livraison du nominal en devise locale à la date d'échéance","Deux flux de nominal opposés, un par devise, comme un forward","Aucun flux : tout est réglé dès T0, à la signature","Pas de livraison : seule la différence entre fixing et strike est réglée en USD."));
+VQ.push(Z("vz_flux2","c",`<div class="vz">${DG.synth()}</div>Cette suite de trois opérations réplique quel produit ?`,"Une vente à terme de A","Un achat à terme de A","Un swap de taux","Une option sur A","Emprunter A, le vendre au spot et prêter B donne le même flux qu'une vente de A à terme."));
+VQ.push(Z("vz_flux1","c",`<div class="vz">${DG.cds()}</div>L'acheteur de protection paie la prime chaque année. Dans quel cas est-il gagnant ?`,"Si le spread s'élargit ou si l'entité fait défaut","Si le spread se resserre et que l'émetteur se redresse","Si les taux sans risque baissent de façon parallèle","Si le nominal est remboursé à 100 sans événement de crédit","L'acheteur est short crédit : il gagne quand le risque de crédit augmente."));
+</script><script>/* Sections Fixed Income, FX, Schémas visuels, Quiz global toutes matières */
+(function(){
+const A=window.EXTAPI,R=A.R;
+const st=document.createElement("style");
+st.textContent="svg .c5{stroke:var(--mu)}.opt svg{max-width:100%;height:auto;display:block;margin:auto}.mb{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.mb .tab{flex:0 1 auto}.th2{margin:14px 0 4px;font-weight:700}.sm{font-size:13px;color:var(--mu)}";
+document.head.appendChild(st);
+/* fiches : registre dans BYI */
+function reg(TH,IT){const m={};IT.forEach(i=>m[i.id]=i);TH.forEach((t,ti)=>t.ids.forEach((id,ii)=>{const it=m[id];if(!it)throw new Error("fiche manquante: "+id);BYI[id]={...it,th:t.id,tt:t.t,no:(ti+1)+"."+(ii+1)}}))}
+reg(FI_TH,FI_IT);reg(FX_TH,FX_IT);reg(VZ_TH,VZ_IT);
+function keyed(arr){const c={};arr.forEach(q=>{if(!BYI[q.id])throw new Error("question sans fiche: "+q.id);c[q.id]=(c[q.id]||0)+1;q.key=q.id+"#"+c[q.id]})}
+keyed(FIQ);keyed(FXQ);keyed(VQ);
+const seen=q=>(state.qq[q.key]||{s:0}).s,ok=q=>(state.qq[q.key]||{k:0}).k;
+const pick=(pool,n)=>shuffle(shuffle(pool.slice()).sort((a,b)=>seen(a)-seen(b)).slice(0,n));
+const bar=document.querySelector(".tab").parentNode,anchor=$("p-cnt");
+const hideAll=["fiches","cards","qt","qg","qf","cnt","rv","ex","or","bl"];
+const SEC={
+ fi:{label:"🏦 Fixed Income",TH:FI_TH,QS:()=>FIQ,k:true},
+ fx:{label:"💱 FX",TH:FX_TH,QS:()=>FXQ,k:true},
+ vz:{label:"🎨 Schémas",TH:VZ_TH,QS:()=>VQ,k:false}
+};
+const IDS=["fi","fx","vz","gq"];
+const lab={fi:"🏦 Fixed Income",fx:"💱 FX",vz:"🎨 Schémas visuels",gq:"🌍 Quiz Global (toutes matières)"};
+IDS.forEach(x=>{const b=document.createElement("button");b.className="tab";b.id="tb-"+x;b.textContent=lab[x];b.onclick=()=>show(x);bar.appendChild(b);const d=document.createElement("div");d.id="p-"+x;d.style.display="none";anchor.parentNode.appendChild(d)});
+const _s=show;
+show=function(p){
+ IDS.forEach(x=>{$("p-"+x).style.display="none";$("tb-"+x).classList.remove("on")});
+ if(IDS.includes(p)){hideAll.forEach(x=>{const e=$("p-"+x);if(e)e.style.display="none";const t=$("tb-"+x);if(t)t.classList.remove("on")});$("p-"+p).style.display="";$("tb-"+p).classList.add("on");render(p);return}
+ _s(p)};
+const VIEW={};
+function render(p){
+ if(p==="gq")return R.gq();
+ const el=$("p-"+p),v=VIEW[p]||"c";
+ if(!el.dataset.init){el.dataset.init=1;el.innerHTML=`<div class="mb"><button class="tab" data-v="c">📘 Cours</button><button class="tab" data-v="q">🎯 Quiz</button></div><div id="p-${p}c"></div><div id="p-${p}q"></div>`;
+  el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{VIEW[p]=b.dataset.v;render(p)});
+  $("p-"+p+"c").addEventListener("toggle",e=>{const d=e.target;if(d.open&&!d.dataset.ok&&d.dataset.id){d.dataset.ok=1;const b=d.querySelector(".fb");b.innerHTML=body(BYI[d.dataset.id]);math(b)}},true)}
+ el.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+ $("p-"+p+"c").style.display=v==="c"?"":"none";$("p-"+p+"q").style.display=v==="q"?"":"none";
+ if(v==="c")course(p);else R[p+"q"]();
+}
+function course(p){const c=$("p-"+p+"c");if(c.dataset.done)return;c.dataset.done=1;
+ const S0=SEC[p];c.innerHTML=S0.TH.map((t,ti)=>`<div class="th2">${ti+1}. ${t.t}</div>`+t.ids.map((id,ii)=>`<details class="fi" data-id="${id}"><summary>${ti+1}.${ii+1} · ${BYI[id].q}</summary><div class="fb" style="margin-top:8px"></div></details>`).join("")).join("")}
+function stats(pool){let s=0,k=0;pool.forEach(q=>{if(seen(q)){s++;k+=ok(q)>0?1:0}});return `${s}/${pool.length} questions vues`}
+const LAST={};
+function launch(box,m){LAST[box]=m;const qs=m.qs();if(!qs.length){return}
+ if(m.mark)mark(qs);A.start(box,{title:m.title,qs:m.wrap?qs.map(m.wrap):qs,immediate:true})}
+function mark(qs){state.recent=(state.recent||[]).concat(qs.map(q=>q.key)).slice(-120);A.S();scheduleSave()}
+function chooser(box,title,btns,info){const el=$("p-"+box);
+ el.innerHTML=`<div class="card"><div class="tag">${title}</div><p class="sm">${info}</p><div class="mb">${btns.map((b,i)=>`<button class="rev" data-i="${i}">${b.l}</button>`).join("")}</div></div>`;
+ el.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>launch(box,btns[+b.dataset.i]));}
+function runner(box,build){R[box]=function(force){if(force&&LAST[box])return launch(box,LAST[box]);const s=A.SS[box];if(s&&!s.done)return A.sv(box);build()}}
+Object.keys(SEC).forEach(p=>{const S0=SEC[p],box=p+"q";
+ runner(box,()=>{const pool=S0.QS();const btns=[{l:"🎲 Mixte (12)",title:S0.label+" · mixte",qs:()=>pick(pool,12)}];
+  if(S0.k)[["c","💡 Intuition"],["x","🧮 Calcul rapide"],["g","⚠️ Pièges de salle"]].forEach(a=>btns.push({l:a[1]+" (10)",title:S0.label+" · "+a[1],qs:()=>pick(pool.filter(q=>q.k===a[0]),10)}));
+  S0.TH.forEach(t=>btns.push({l:t.t.length>34?t.t.slice(0,32)+"…":t.t,title:S0.label+" · "+t.t,qs:()=>pick(pool.filter(q=>BYI[q.id].th===t.id),10)}));
+  chooser(box,S0.label+" · quiz",btns,"Chaque question est autonome ; la correction détaillée et le cours s'affichent après ta réponse. "+stats(pool)+".")})});
+/* Quiz global */
+const SRC=[["Candidate",()=>QN.filter(q=>BYI[q.id])],["Fixed Income",()=>FIQ],["FX",()=>FXQ],["Schémas",()=>VQ]];
+const tagq=src=>q=>({...q,q:`<span class="sm">[${src(q)}]</span> `+q.q});
+const srcOf=q=>{if(q.id.startsWith("fi_"))return"Fixed Income";if(q.id.startsWith("fx_"))return"FX";if(q.id.startsWith("vz_"))return"Schémas";return"The Candidate"};
+function globalPick(n,only){
+ const rec=new Set(state.recent||[]);let srcs=SRC.filter(s=>!only||s[0]===only).map(s=>s[1]());
+ let av=srcs.map(l=>l.filter(q=>!rec.has(q.key)));
+ if(av.reduce((a,l)=>a+l.length,0)<n){state.recent=[];av=srcs.slice()}
+ const out=[];let left=n;const order=av.map((l,i)=>i);
+ let quota=order.map(()=>Math.floor(n/order.length));for(let i=0;i<n-quota.reduce((a,b)=>a+b,0);i++)quota[i]++;
+ av=av.map(l=>pick(l,l.length));
+ const take=av.map((l,i)=>l.splice(0,quota[i]));take.forEach(t=>out.push(...t));
+ let short=n-out.length;for(let i=0;short>0&&i<av.length*3;i++){const l=av[i%av.length];if(l.length){out.push(l.shift());short--}}
+ return shuffle(out)}
+runner("gq",()=>{
+ const mk=(l,n,only)=>({l,title:"Quiz global"+(only?" · "+only:""),qs:()=>globalPick(n,only),mark:1,wrap:tagq(srcOf)});
+ const nrec=(state.recent||[]).length;
+ chooser("gq","Quiz global · toutes matières",[mk("🌍 Mixte (16)",16),mk("⚡ Express (8)",8),mk("🏃 Marathon (30)",30),mk("The Candidate (12)",12,"Candidate"),mk("Fixed Income (12)",12,"Fixed Income"),mk("FX (12)",12,"FX"),mk("Schémas (12)",12,"Schémas")],
+  `Mélange équilibré entre The Candidate (${QN.length} questions), Fixed Income (${FIQ.length}), FX (${FXQ.length}) et Schémas (${VQ.length}). Anti-répétition : les ${nrec} dernières questions posées sont exclues tant que le reste n'est pas épuisé.`)});
 })();
 </script>
 </body>
