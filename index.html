@@ -3076,7 +3076,89 @@ runner("gq",()=>{
  const nrec=(state.recent||[]).length;
  chooser("gq","Quiz global · toutes matières",[mk("🌍 Mixte (20)",20),mk("📚 The Candidate (10)",10,"Candidate"),mk("💱 FX (10)",10,"FX"),mk("🏦 Fixed Income (10)",10,"Fixed Income"),mk("🎨 Schémas (10)",10,"Schémas")],
   `Tirage 100 % aléatoire à chaque lancement parmi The Candidate (${QN.length} questions), Fixed Income (${FIQ.length}), FX (${FXQ.length}) et Schémas (${VQ.length}). Les ${nrec} dernières questions posées sont exclues tant que le reste n'est pas épuisé.`)});
-})();</script><script>/* Navigation : 3 sections + quiz global, Bilan et Coups de coeur en petit */
+})();</script><script>/* Section "Approx" : formules d'approximation pour l'entretien */
+(function(){
+const R=String.raw;
+const T=(h,rows)=>`<table style="width:100%;border-collapse:collapse;font-size:14px;margin:6px 0"><tr>${h.map(x=>`<th style="text-align:left;border-bottom:1px solid var(--bd);padding:4px">${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td style="border-bottom:1px solid var(--bd);padding:4px;vertical-align:top">${x}</td>`).join("")}</tr>`).join("")}</table>`;
+const S=[
+["🧮 Maths de tête",R`<p>Valable quand $x$ est petit (moins de 10 %).</p>`+T(["Formule","Exemple"],[
+[R`$\ln(1+x)\approx x$ (mieux : $x-\tfrac{x^2}{2}$)`,R`$\ln(1{,}05)\approx4{,}88\,\%\approx5\,\%$`],
+[R`$e^{x}\approx1+x$`,R`$e^{0{,}03}\approx1{,}03$`],
+[R`$(1+x)^n\approx1+nx$`,R`$1{,}02^5\approx1{,}10$ (exact 1,104)`],
+[R`$\dfrac{1}{1+x}\approx1-x$`,R`$1/1{,}04\approx0{,}96$`],
+[R`$\sqrt{1+x}\approx1+\tfrac{x}{2}$`,R`$\sqrt{1{,}06}\approx1{,}03$`],
+[R`<b>Règle de 72</b> : années pour doubler $\approx72/r(\%)$`,R`à 6 % : 12 ans (exact 11,9)`],
+[R`Taux continu : $r_c=\ln(1+r)\approx r-\tfrac{r^2}{2}$`,R`5 % annuel ⇒ 4,88 % continu`],
+[R`Rendement log ≈ rendement simple si petit`,R`+2 % simple ⇒ +1,98 % log`]]) +
+`<p><b>Constantes à connaître</b> : $\ln2=0{,}693$ · $\ln3=1{,}099$ · $\ln5=1{,}609$ · $\ln10=2{,}303$ · $e=2{,}718$ · $e^{0{,}1}=1{,}105$ · $\sqrt2=1{,}414$ · $\sqrt3=1{,}732$ · $\sqrt5=2{,}236$ · $\sqrt{10}=3{,}162$ · $\sqrt{252}=15{,}87$ · $\sqrt{12}=3{,}46$ · $\sqrt{52}=7{,}2$</p>`],
+["📈 Loi normale et volatilité",T(["Formule","À retenir"],[
+[R`$N(0)=0{,}5$ · $N(1)=0{,}84$ · $N(1{,}28)=0{,}90$ · $N(1{,}65)=0{,}95$ · $N(1{,}96)=0{,}975$ · $N(2{,}33)=0{,}99$`,R`Intervalles : ±1σ ≈ 68 % · ±2σ ≈ 95 % · ±3σ ≈ 99,7 %`],
+[R`Vol quotidienne $\approx\sigma_{an}/16$ ($\sqrt{252}\approx15{,}9$)`,R`vol 20 % ⇒ ≈ 1,25 % par jour`],
+[R`Vol hebdo $\approx\sigma/7{,}2$ · mensuelle $\approx\sigma/3{,}5$`,R`vol 20 % ⇒ 2,8 % / 5,8 %`],
+[R`Mouvement attendu à 1σ sur $t$ : $S\,\sigma\sqrt t$`,R`S = 100, σ = 20 %, 1 mois : ≈ 5,8`],
+[R`VaR 99 % $\approx2{,}33\,\sigma$ · VaR 95 % $\approx1{,}65\,\sigma$`,R`σ jour 1 % ⇒ VaR 99 % ≈ 2,33 %`],
+[R`VaR à $h$ jours $\approx$ VaR 1 jour $\times\sqrt h$`,R`10 jours : × 3,16`],
+[R`$\sigma_{portef}$ de 2 actifs indépendants : $\sqrt{\sigma_1^2+\sigma_2^2}$`,R`10 % et 10 % ⇒ 14,1 %`]])],
+["🎯 Options (Black-Scholes sans taux ni dividende)",T(["Formule","Exemple"],[
+[R`<b>Call ATM</b> $\approx0{,}4\,S\,\sigma\sqrt T$`,R`S = 100, σ = 20 %, 1 an ⇒ ≈ 8`],
+[R`<b>Straddle ATM</b> $\approx0{,}8\,S\,\sigma\sqrt T$ (call ATM + put ATM)`,R`même cas ⇒ ≈ 16`],
+[R`Delta ATM ≈ 0,5 ; call 25-delta = OTM ; $\Delta_{put}=\Delta_{call}-1$`,R`call 0,6 ⇒ put −0,4`],
+[R`$d_1^{ATM}\approx\tfrac12\sigma\sqrt T$`,R`σ√T = 20 % ⇒ $d_1$ = 0,10 ⇒ delta 0,54`],
+[R`<b>Vega</b> ATM $\approx0{,}4\,S\sqrt T$ par 100 % de vol (donc $0{,}004\,S\sqrt T$ par point)`,R`S = 100, T = 1 ⇒ 0,4 par point de vol`],
+[R`<b>Gamma / theta</b> : $\Theta\approx-\tfrac12\sigma^2S^2\Gamma$ par an`,R`long gamma ⇒ paie du theta`],
+[R`Parité : $C-P=S-Ke^{-rT}\approx S-K$ si $r$ faible`,R`ATM : C ≈ P`],
+[R`Proba d'être ITM $\approx N(d_2)$ ; ATM ≈ 50 %`,R`delta ≈ proba (grossièrement)`],
+[R`Prix d'une digitale $\approx e^{-rT}N(d_2)$`,R`ATM ≈ 0,5 × montant`],
+[R`Valeur intrinsèque + valeur temps = prime`,R`temps max à l'ATM`]])],
+["🏦 Obligations et taux",T(["Formule","Exemple"],[
+[R`<b>Prix rapide</b> $P\approx100+(c-y)\times n$`,R`coupon 4 %, taux 2 %, 3 ans ⇒ 106`],
+[R`<b>Yield approché</b> $y\approx\dfrac{c+(100-P)/n}{(100+P)/2}$`,R`c = 5, P = 95, n = 5 ⇒ 6/97,5 ≈ 6,15 %`],
+[R`$\Delta P/P\approx-D_{mod}\Delta y+\tfrac12C(\Delta y)^2$`,R`D = 7, C = 60, +1 % ⇒ −7 + 0,3 = −6,7 %`],
+[R`$D_{mod}=D_{Mac}/(1+y)$ · ZC : $D_{Mac}=T$`,R`ZC 10 ans à 5 % : D_mod ≈ 9,5`],
+[R`Perpétuité : prix $c/y$ ; $D_{Mac}=\tfrac{1+y}{y}$`,R`y = 5 % ⇒ D = 21`],
+[R`Obligation au pair : $D_{mod}\approx\dfrac{1-(1+y)^{-n}}{y}$`,R`n = 10, y = 5 % ⇒ ≈ 7,7`],
+[R`<b>DV01</b> $\approx P\times D_{mod}\times0{,}0001$ (× nominal)`,R`10 M€, P = 102 %, D = 5 ⇒ 5 100 € par pb`],
+[R`<b>1 pb sur 100 M€ par an</b> = 10 000 €`,R`sur 3 mois : 2 500 €`],
+[R`Intérêts d'un jour : $N\,r/360$`,R`100 M€ à 3 % ⇒ 8 333 € par jour`],
+[R`Future Euribor 3M : <b>25 € par pb</b> et par contrat (1 M€)`,R`prix = 100 − taux`],
+[R`Forward : $f_{1,1}\approx2z_2-z_1$ ; $f_{n,1}\approx(n+1)z_{n+1}-nz_n$`,R`z₂ = 3 %, z₁ = 2 % ⇒ 4 %`],
+[R`Swap par ≈ moyenne des taux implicites des futures`,R`3, 4, 2, 5 % ⇒ 3,5 %`],
+[R`MtM swap $\approx(S-K)\times A\times N$`,R`payeur 2 %, taux 1 %, 3 ans, 100 M ⇒ −3 M€`],
+[R`Fisher : $y_{réel}\approx y_{nom}-\pi$ ; breakeven $\approx y_{nom}-y_{réel}$`,R`3,5 % − 1,2 % = 2,3 %`],
+[R`Prix après $\Delta s$ de spread : $\Delta P\approx-P\times D_s\times\Delta s$`,R`98 × 5 × 0,4 % ≈ −1,96`]])],
+["⚠️ Crédit",T(["Formule","Exemple"],[
+[R`<b>Triangle du crédit</b> : $S\approx\lambda(1-R)\approx PD\times LGD$`,R`λ = 2 %, R = 40 % ⇒ S ≈ 120 pb`],
+[R`$PD_t=1-e^{-\lambda t}\approx\lambda t$`,R`λ = 2 %, 5 ans ⇒ 9,5 % (≈ 10 %)`],
+[R`Survie $Q(t)=e^{-\lambda t}$`,R`$Q(5)=90{,}5\,\%$`],
+[R`$EL=PD\times LGD\times EAD$`,R`2 % × 60 % × 10 M = 120 000 €`],
+[R`CS01 $=N\times RPV01\times0{,}0001$ ; RPV01 ≈ durée du CDS (≈ 4,5 à 5 ans)`,R`10 M€, 4,5 ⇒ 4 500 € par pb`],
+[R`Upfront $\approx(S-C)\times RPV01\times N$`,R`S = 250, C = 100, 10 M€ ⇒ 675 000 €`],
+[R`G-spread = I-spread + swap spread`,R`80 + 20 = 100 pb`]])],
+["💱 FX",T(["Formule","Exemple"],[
+[R`<b>Points de forward</b> $\approx S\,(r_B-r_A)\,t$ (t = jours/360)`,R`EURUSD 1,10, USD 5 %, EUR 3 %, 1 an ⇒ ≈ +0,022 = 220 pips`],
+[R`Forward : $F\approx S\,(1+(r_B-r_A)t)$`,R`≈ 1,122`],
+[R`rA > rB ⇒ points négatifs (backwardation) ; rB > rA ⇒ positifs`,R`la devise à taux élevé se vend à terme avec décote`],
+[R`1 pip = 0,0001 (JPY : 0,01) ; sur 1 M de A ≈ 100 unités de B`,R`+4 pips sur 1 M EUR = 400 USD`],
+[R`Taux implicite du swap $\approx\dfrac{\text{points}}{S}\times\dfrac{360}{\text{jours}}$`,R`−70 pips sur 114,80, 6 mois ⇒ ≈ −1,2 %`],
+[R`Cross : $\text{EURJPY}=\text{EURUSD}\times\text{USDJPY}$`,R`1,10 × 150 = 165`],
+[R`Prime en % de A $\times K/100$ = pips A ; en B ÷ $S$ ou ÷ $K$ pour revenir en % de A`,R`1 % de A ≈ 100 pips de A`],
+[R`Break-even call = K + prime ; put = K − prime (en B)`,R`K = 1,10, prime 0,015 ⇒ 1,115`],
+[R`$\sigma_{call}=ATM+\tfrac{BF+RR}{2}$ ; $\sigma_{put}=ATM+\tfrac{BF-RR}{2}$`,R`ATM 6, RR −1, BF 2 ⇒ call 6,5 · put 7,5`]])],
+["💼 Réflexes de salle",T(["Idée","Valeur à avoir en tête"],[
+[R`Jours de bourse / an`,R`252 (trading) · 360 (monétaire) · 365 (ACT/365)`],
+[R`Multiplier un taux par 1 pb`,R`1 pb = 0,01 % = 0,0001`],
+[R`Rendement annualisé de $x$ % sur $d$ jours`,R`$x\times365/d$ (ou 360 en monétaire)`],
+[R`CAGR`,R`$(V_f/V_i)^{1/n}-1$ ; ex. ×2 en 7 ans ⇒ ≈ 10,4 %`],
+[R`Sharpe`,R`(rendement − sans risque) / vol ; ex. 8 % − 2 % sur 12 % vol ⇒ 0,5`],
+[R`Carry + roll-down`,R`rendement − financement + glissement sur la courbe`],
+[R`Levier`,R`position / capital ; perte de 1/levier ⇒ capital perdu`]])]
+];
+const html=`<p class="small">Formules d'approximation les plus utiles en entretien : à savoir refaire de tête. Valables pour des petits mouvements.</p>`+S.map((s,i)=>`<details ${i===0?"open":""} style="margin:8px 0;border:1px solid var(--bd);border-radius:10px;padding:8px 10px"><summary style="font-weight:700;cursor:pointer">${s[0]}</summary><div style="margin-top:6px">${s[1]}</div></details>`).join("");
+const d=document.createElement("div");d.id="p-ap";d.style.display="none";d.innerHTML=html;
+document.querySelector(".wrap").appendChild(d);
+window.APX={el:d,show(){try{renderMathInElement(d,{delimiters:[{left:"$",right:"$",display:false}],throwOnError:false})}catch(e){}}};
+})();
+</script><script>/* Navigation : 3 sections + quiz global, Bilan et Coups de coeur en petit */
 (function(){
 const bar0=document.querySelector(".wrap > .bar");bar0.style.display="none";
 const h1=document.querySelector(".wrap h1");
@@ -3087,8 +3169,8 @@ const hd=document.createElement("div");hd.className="hd";h1.parentNode.insertBef
 const mini=document.createElement("div");mini.className="mini";mini.innerHTML='<button class="tab" id="m-qf">❤ 0</button><button class="tab" id="m-bl">📊 Bilan</button>';hd.appendChild(mini);
 const nav=document.createElement("div");nav.innerHTML='<div class="bar mn" id="nv1"></div><div class="bar sub" id="nv2"></div>';bar0.parentNode.insertBefore(nav,bar0);
 const MAIN=[["cand","📚 The Candidate","fiches"],["fx","💱 FX","fx"],["fi","🏦 Fixed Income","fi"],["gq","🌍 Quiz global","gq"]];
-const SUB=[["fiches","📘 Cours"],["cards","🃏 Cartes"],["qt","🎯 Quiz par thème"],["qg","🎲 Quiz"],["or","✍ Oral noté"]];
-const grp=p=>["fiches","cards","qt","qg","or"].includes(p)?"cand":(["fx","fi","gq"].includes(p)?p:null);
+const SUB=[["fiches","📘 Cours"],["cards","🃏 Cartes"],["qt","🎯 Quiz par thème"],["qg","🎲 Quiz"],["or","✍ Oral noté"],["ap","📐 Approx"]];
+const grp=p=>["fiches","cards","qt","qg","or","ap"].includes(p)?"cand":(["fx","fi","gq"].includes(p)?p:null);
 let lastSub="fiches";
 $("nv1").innerHTML=MAIN.map(m=>`<button class="tab" data-g="${m[0]}">${m[1]}</button>`).join("");
 $("nv2").innerHTML=SUB.map(m=>`<button class="tab" data-s="${m[0]}">${m[1]}</button>`).join("");
@@ -3097,7 +3179,7 @@ $("nv2").querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>show(b.dataset.s)
 $("m-qf").onclick=()=>show("qf");$("m-bl").onclick=()=>show("bl");
 const _s=show;
 show=function(p){
- _s(p);const g=grp(p);if(g==="cand")lastSub=p;
+ $("p-ap").style.display="none";if(p==="ap"){_s("cnt");$("p-cnt").style.display="none";$("p-ap").style.display="";APX.show()}else _s(p);const g=grp(p);if(g==="cand")lastSub=p;
  $("nv1").querySelectorAll("[data-g]").forEach(b=>b.classList.toggle("on",b.dataset.g===g));
  $("nv2").style.display=g==="cand"?"":"none";
  $("nv2").querySelectorAll("[data-s]").forEach(b=>b.classList.toggle("on",b.dataset.s===p));
