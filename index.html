@@ -65,7 +65,7 @@ details.fi{margin-top:10px}details.fi summary{cursor:pointer;color:var(--ac)}
 .pill{font-size:12px;border:1px solid var(--bd);border-radius:20px;padding:1px 8px;color:var(--mu);margin-left:6px}
 </style>
 <div class="wrap">
-  <h1>Finance de marché · cours, cartes et quiz</h1>
+  <h1>Finance de marché</h1>
   <div class="bar">
     <button class="tab on" id="tb-fiches">Cours par thème</button>
     <button class="tab" id="tb-cards">Cartes mémoire</button>
@@ -2135,12 +2135,12 @@ function sv(box){
  h+=e.opts.map((o,i)=>`<button class="opt ${imm&&done?(o.ok?"ok":(e.pick===i?"ko":"")):(!imm&&e.pick===i?"ok":"")}" data-i="${i}" ${imm&&done?"disabled":""}>${o.t}</button>`).join("");
  if(imm&&done){const ok=e.opts[e.pick].ok;h+=`<div class="ex"><b>${ok?"Juste.":"Pas tout à fait."}</b> ${ok?"":`Ton choix : « ${e.opts[e.pick].t} ». Bonne réponse : « ${e.q.o[0]} ». `}${e.q.e||""}</div><details class="fi"><summary>Revoir le cours : ${it.q}</summary><div style="margin-top:8px">${body(it)}</div></details>`}
  h+=`<div class="rowb">`;
- if(!imm)h+=`<button class="tab" data-a="p" ${s.i===0?"disabled":""}>← Précédente</button>`;
- if(imm){if(done)h+=`<button class="rev" data-a="n">${s.i===s.list.length-1?"Voir le score":"Suivante →"}</button>`}
+ if(!imm||s.i>0)h+=`<button class="tab" data-a="p" ${s.i===0?"disabled":""}>← Précédente</button>`;
+ if(imm){h+=`<button class="tab" data-a="m">☰ Menu</button>`;if(done)h+=`<button class="rev" data-a="n">${s.i===s.list.length-1?"Voir le score":"Suivante →"}</button>`}
  else{if(s.i<s.list.length-1)h+=`<button class="rev" data-a="n">Suivante →</button>`;h+=`<button class="tab" data-a="f">Terminer l'examen</button>`}
  h+=`</div></div>`;el.innerHTML=h;
  el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(imm){if(e.pick!==null)return;e.pick=i;rec(e.q,e.opts[i].ok)}else e.pick=i;sv(box)});
- el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==="p")s.i--;else if(a==="n"){if(s.i===s.list.length-1)return finish(box);s.i++}else if(a==="f")return finish(box);sv(box)});
+ el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==="m"){s.done=true;clearInterval(s.iv);R[box]();return}if(a==="p")s.i--;else if(a==="n"){if(s.i===s.list.length-1)return finish(box);s.i++}else if(a==="f")return finish(box);sv(box)});
  math(el)}
 function finish(box){const s=SS[box];if(s.done)return;s.done=true;clearInterval(s.iv);if(!s.immediate)s.list.forEach(e=>{if(e.pick!==null)rec(e.q,e.opts[e.pick].ok)});res(box)}
 function res(box){
@@ -2636,13 +2636,14 @@ const seen=q=>(state.qq[q.key]||{s:0}).s,ok=q=>(state.qq[q.key]||{k:0}).k;
 const pick=(pool,n)=>shuffle(shuffle(pool.slice()).sort((a,b)=>seen(a)-seen(b)).slice(0,n));
 const bar=document.querySelector(".tab").parentNode,anchor=$("p-cnt");
 const hideAll=["fiches","cards","qt","qg","qf","cnt","rv","ex","or","bl"];
+const ZF={id:"zf",t:"Schémas : courbes de taux, prix/rendement, flux crédit et repo",ids:["vz_curves","vz_py","vz_flux1"]};
+const ZX={id:"zx",t:"Schémas : payoffs FX, smile de vol, swaps et NDF",ids:["vz_pay_fx","vz_smile","vz_flux2"]};
 const SEC={
- fi:{label:"🏦 Fixed Income",TH:FI_TH,QS:()=>FIQ,k:true},
- fx:{label:"💱 FX",TH:FX_TH,QS:()=>FXQ,k:true},
- vz:{label:"🎨 Schémas",TH:VZ_TH,QS:()=>VQ,k:false}
+ fi:{label:"🏦 Fixed Income",TH:FI_TH.concat([ZF]),QS:()=>FIQ.concat(VQ.filter(q=>ZF.ids.includes(q.id))),k:true},
+ fx:{label:"💱 FX",TH:FX_TH.concat([ZX]),QS:()=>FXQ.concat(VQ.filter(q=>ZX.ids.includes(q.id))),k:true}
 };
-const IDS=["fi","fx","vz","gq"];
-const lab={fi:"🏦 Fixed Income",fx:"💱 FX",vz:"🎨 Schémas visuels",gq:"🌍 Quiz Global (toutes matières)"};
+const IDS=["fi","fx","gq"];
+const lab={fi:"🏦 Fixed Income",fx:"💱 FX",gq:"🌍 Quiz Global (toutes matières)"};
 IDS.forEach(x=>{const b=document.createElement("button");b.className="tab";b.id="tb-"+x;b.textContent=lab[x];b.onclick=()=>show(x);bar.appendChild(b);const d=document.createElement("div");d.id="p-"+x;d.style.display="none";anchor.parentNode.appendChild(d)});
 const _s=show;
 show=function(p){
@@ -2673,28 +2674,56 @@ function chooser(box,title,btns,info){const el=$("p-"+box);
 function runner(box,build){R[box]=function(force){if(force&&LAST[box])return launch(box,LAST[box]);const s=A.SS[box];if(s&&!s.done)return A.sv(box);build()}}
 Object.keys(SEC).forEach(p=>{const S0=SEC[p],box=p+"q";
  runner(box,()=>{const pool=S0.QS();const btns=[{l:"🎲 Mixte (12)",title:S0.label+" · mixte",qs:()=>pick(pool,12)}];
-  if(S0.k)[["c","💡 Intuition"],["x","🧮 Calcul rapide"],["g","⚠️ Pièges de salle"]].forEach(a=>btns.push({l:a[1]+" (10)",title:S0.label+" · "+a[1],qs:()=>pick(pool.filter(q=>q.k===a[0]),10)}));
-  S0.TH.forEach(t=>btns.push({l:t.t.length>34?t.t.slice(0,32)+"…":t.t,title:S0.label+" · "+t.t,qs:()=>pick(pool.filter(q=>BYI[q.id].th===t.id),10)}));
+  if(S0.k)[["c","💡 Intuition"],["x","🧮 Calcul rapide"],["g","⚠️ Pièges de salle"]].forEach(a=>btns.push({l:a[1]+" (10)",title:S0.label+" · "+a[1],qs:()=>pick(pool.filter(q=>q.k===a[0]&&!q.id.startsWith('vz_')),10)}));
+  S0.TH.forEach(t=>btns.push({l:t.t.length>34?t.t.slice(0,32)+"…":t.t,title:S0.label+" · "+t.t,qs:()=>pick(pool.filter(q=>t.ids.includes(q.id)),10)}));
   chooser(box,S0.label+" · quiz",btns,"Chaque question est autonome ; la correction détaillée et le cours s'affichent après ta réponse. "+stats(pool)+".")})});
 /* Quiz global */
 const SRC=[["Candidate",()=>QN.filter(q=>BYI[q.id])],["Fixed Income",()=>FIQ],["FX",()=>FXQ],["Schémas",()=>VQ]];
 const tagq=src=>q=>({...q,q:`<span class="sm">[${src(q)}]</span> `+q.q});
 const srcOf=q=>{if(q.id.startsWith("fi_"))return"Fixed Income";if(q.id.startsWith("fx_"))return"FX";if(q.id.startsWith("vz_"))return"Schémas";return"The Candidate"};
 function globalPick(n,only){
- const rec=new Set(state.recent||[]);let srcs=SRC.filter(s=>!only||s[0]===only).map(s=>s[1]());
- let av=srcs.map(l=>l.filter(q=>!rec.has(q.key)));
- if(av.reduce((a,l)=>a+l.length,0)<n){state.recent=[];av=srcs.slice()}
- const out=[];let left=n;const order=av.map((l,i)=>i);
- let quota=order.map(()=>Math.floor(n/order.length));for(let i=0;i<n-quota.reduce((a,b)=>a+b,0);i++)quota[i]++;
- av=av.map(l=>pick(l,l.length));
- const take=av.map((l,i)=>l.splice(0,quota[i]));take.forEach(t=>out.push(...t));
- let short=n-out.length;for(let i=0;short>0&&i<av.length*3;i++){const l=av[i%av.length];if(l.length){out.push(l.shift());short--}}
- return shuffle(out)}
+ const rec=new Set(state.recent||[]);const srcs=SRC.filter(s=>!only||s[0]===only).map(s=>s[1]());
+ let av=srcs.map(l=>shuffle(l.filter(q=>!rec.has(q.key))));
+ if(av.reduce((a,l)=>a+l.length,0)<n){state.recent=[];av=srcs.map(l=>shuffle(l.slice()))}
+ const W=only?[1]:[.34,.22,.22,.22],out=[];
+ while(out.length<n&&av.some(l=>l.length)){let tot=0;av.forEach((l,i)=>{if(l.length)tot+=W[i]});let r=Math.random()*tot,i=0;for(;i<av.length;i++){if(!av[i].length)continue;r-=W[i];if(r<=0)break}if(i>=av.length)i=av.findIndex(l=>l.length);out.push(av[i].shift())}
+ return out}
 runner("gq",()=>{
  const mk=(l,n,only)=>({l,title:"Quiz global"+(only?" · "+only:""),qs:()=>globalPick(n,only),mark:1,wrap:tagq(srcOf)});
  const nrec=(state.recent||[]).length;
  chooser("gq","Quiz global · toutes matières",[mk("🌍 Mixte (16)",16),mk("⚡ Express (8)",8),mk("🏃 Marathon (30)",30),mk("The Candidate (12)",12,"Candidate"),mk("Fixed Income (12)",12,"Fixed Income"),mk("FX (12)",12,"FX"),mk("Schémas (12)",12,"Schémas")],
   `Mélange équilibré entre The Candidate (${QN.length} questions), Fixed Income (${FIQ.length}), FX (${FXQ.length}) et Schémas (${VQ.length}). Anti-répétition : les ${nrec} dernières questions posées sont exclues tant que le reste n'est pas épuisé.`)});
+})();
+</script><script>/* Navigation : 3 sections + quiz global, Bilan et Coups de coeur en petit */
+(function(){
+const bar0=document.querySelector(".wrap > .bar");bar0.style.display="none";
+const h1=document.querySelector(".wrap h1");
+const st=document.createElement("style");
+st.textContent=".hd{display:flex;justify-content:space-between;align-items:center;gap:8px}.mini{display:flex;gap:6px}.mini .tab{font-size:12px;padding:3px 9px}.mn .tab{font-size:15px;font-weight:600}.sub .tab{font-size:13px;padding:4px 10px}";
+document.head.appendChild(st);
+const hd=document.createElement("div");hd.className="hd";h1.parentNode.insertBefore(hd,h1);hd.appendChild(h1);
+const mini=document.createElement("div");mini.className="mini";mini.innerHTML='<button class="tab" id="m-qf">❤ 0</button><button class="tab" id="m-bl">📊 Bilan</button>';hd.appendChild(mini);
+const nav=document.createElement("div");nav.innerHTML='<div class="bar mn" id="nv1"></div><div class="bar sub" id="nv2"></div>';bar0.parentNode.insertBefore(nav,bar0);
+const MAIN=[["cand","📚 The Candidate","fiches"],["fx","💱 FX","fx"],["fi","🏦 Fixed Income","fi"],["gq","🌍 Quiz global","gq"]];
+const SUB=[["fiches","📘 Cours"],["cards","🃏 Cartes"],["qt","🎯 Quiz par thème"],["qg","🎲 Quiz"],["or","✍ Oral noté"]];
+const grp=p=>["fiches","cards","qt","qg","or"].includes(p)?"cand":(["fx","fi","gq"].includes(p)?p:null);
+let lastSub="fiches";
+$("nv1").innerHTML=MAIN.map(m=>`<button class="tab" data-g="${m[0]}">${m[1]}</button>`).join("");
+$("nv2").innerHTML=SUB.map(m=>`<button class="tab" data-s="${m[0]}">${m[1]}</button>`).join("");
+$("nv1").querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const g=b.dataset.g;show(g==="cand"?lastSub:g)});
+$("nv2").querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>show(b.dataset.s));
+$("m-qf").onclick=()=>show("qf");$("m-bl").onclick=()=>show("bl");
+const _s=show;
+show=function(p){
+ _s(p);const g=grp(p);if(g==="cand")lastSub=p;
+ $("nv1").querySelectorAll("[data-g]").forEach(b=>b.classList.toggle("on",b.dataset.g===g));
+ $("nv2").style.display=g==="cand"?"":"none";
+ $("nv2").querySelectorAll("[data-s]").forEach(b=>b.classList.toggle("on",b.dataset.s===p));
+ $("m-qf").classList.toggle("on",p==="qf");$("m-bl").classList.toggle("on",p==="bl");
+};
+const sync=()=>{$("m-qf").textContent="❤ "+favN()};
+new MutationObserver(sync).observe($("tb-qf"),{childList:true,characterData:true,subtree:true});sync();
+show("fiches");
 })();
 </script>
 </body>
