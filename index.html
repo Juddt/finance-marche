@@ -2138,7 +2138,7 @@ function sv(box){
  if(imm&&done){const ok=e.opts[e.pick].ok;h+=`<div class="ex"><b>${ok?"Juste.":"Pas tout à fait."}</b> ${ok?"":`Ton choix : « ${e.opts[e.pick].t} ». Bonne réponse : « ${e.q.o[0]} ». `}${e.q.e||""}</div><details class="fi"><summary>Revoir le cours : ${it.q}</summary><div style="margin-top:8px">${body(it)}</div></details>`}
  h+=`<div class="rowb">`;
  if(!imm||s.i>0)h+=`<button class="tab" data-a="p" ${s.i===0?"disabled":""}>← Précédente</button>`;
- if(imm){h+=`<button class="tab" data-a="m">☰ Menu</button>`;if(done)h+=`<button class="rev" data-a="n">${s.i===s.list.length-1?"Voir le score":"Suivante →"}</button>`}
+ if(imm){if(done)h+=`<button class="rev" data-a="n">${s.i===s.list.length-1?"Voir le score":"Suivante →"}</button>`;h+=`<button class="tab" data-a="m" style="margin-left:auto">☰ Menu</button>`}
  else{if(s.i<s.list.length-1)h+=`<button class="rev" data-a="n">Suivante →</button>`;h+=`<button class="tab" data-a="f">Terminer l'examen</button>`}
  h+=`</div></div>`;el.innerHTML=h;
  el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(imm){if(e.pick!==null)return;e.pick=i;rec(e.q,e.opts[i].ok)}else e.pick=i;sv(box)});
